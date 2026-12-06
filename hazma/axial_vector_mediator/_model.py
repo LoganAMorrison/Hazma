@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable
 from functools import partial
 
@@ -54,6 +55,7 @@ _HADRONIC_VECTOR_CEILINGS = {
     "eta pi pi": 1600.0,
 }
 _RESONANCE_AXIAL_CEILING = 1600.0
+_CHPT_VECTOR_EXTRAPOLATION_MEV = 600.0
 _RCHT_CHARGED_THREE_PION_THRESHOLD = (
     2.0 * parameters.charged_pion_mass + parameters.neutral_pion_mass
 )
@@ -196,7 +198,8 @@ class AxialVectorMediator(TheoryAnn):
     width : float, optional
         Total mediator width in MeV that replaces the sum of
         `partial_widths`, nonnegative. Required when the mediator mass
-        lies beyond the range of a partial-width calculation.
+        lies beyond the range of a partial-width calculation or an open
+        mediator decay has an unmodeled contribution.
 
     Notes
     -----
@@ -229,8 +232,13 @@ class AxialVectorMediator(TheoryAnn):
     against their own support. With an axial dark-matter coupling, rates
     raise when a parameter of `AxialMesonPoles.mixing_expansion` exceeds
     `MIXING_GUARD`, outside the first-order treatment of the poles. Rates
-    also raise on an exact pole of zero width. Totals raise while the
-    mediator-pair channel ``"v v"`` is open.
+    also raise on an exact pole of zero width. ChPT vector point-current
+    results above 600 MeV are qualitative extrapolations and issue a
+    warning. The individual eta-pion rates include the axial longitudinal
+    poles and the charged mode's vector box anomaly. Totals and computed
+    widths raise when the unmodeled transverse isoscalar axial current is
+    active above an eta-pion threshold. Annihilation totals also raise
+    while the mediator-pair channel ``"v v"`` is open.
 
     `rest_frame_yields`, `rest_frame_counts` and `rest_frame_lines` give the
     photon, e⁺, e± and neutrino yields of each final state in the
@@ -438,6 +446,19 @@ class AxialVectorMediator(TheoryAnn):
             self._check_support(final_state, q, _RESONANCE_AXIAL_CEILING)
         if vector:
             self._check_support(final_state, q, _HADRONIC_VECTOR_CEILINGS[final_state])
+            opening = _HADRONIC_THRESHOLDS.get(
+                final_state, self._three_pion_form_factors["pi pi pi0"].threshold
+            )
+            if self._theory == "chpt" and np.any(
+                q > max(opening, _CHPT_VECTOR_EXTRAPOLATION_MEV)
+            ):
+                warnings.warn(
+                    f"The {final_state} ChPT vector point-current result above "
+                    f"{_CHPT_VECTOR_EXTRAPOLATION_MEV:g} MeV is a qualitative "
+                    "extrapolation. Use theory='rcht' to include resonances.",
+                    UserWarning,
+                    stacklevel=4,
+                )
         if vector or (axial and not lo_pions):
             quarks = self._quarks
             kernel_transverse, kernel_longitudinal = _axial.hadronic_densities(
@@ -560,7 +581,8 @@ class AxialVectorMediator(TheoryAnn):
         Each takes a scalar or array center-of-mass energy in MeV and returns
         :math:`\sigma v_\mathrm{Mol}` per :math:`\chi\bar\chi` pair in
         :math:`\mathrm{MeV}^{-2}` with its shape, zero below
-        :math:`2m_\chi` and finite at threshold.
+        :math:`2m_\chi` and finite at threshold. The individual eta-pion
+        functions return the declared pole and box contributions.
         """
         return {
             fs: partial(self._sigma_v, fs)
@@ -575,16 +597,29 @@ class AxialVectorMediator(TheoryAnn):
         Each takes a scalar or array center-of-mass energy in MeV and returns
         :math:`\sigma = \sigma v_\mathrm{Mol}/v_\mathrm{Mol}` in
         :math:`\mathrm{MeV}^{-2}` with its shape: zero below :math:`2m_\chi`,
-        and infinite at exactly :math:`2m_\chi` for a nonzero s-wave.
+        and infinite at exactly :math:`2m_\chi` for a nonzero s-wave. The
+        individual eta-pion functions return the declared pole and box
+        contributions.
         """
         return {
             fs: partial(self._cross_section, fs)
             for fs in self.list_annihilation_final_states()
         }
 
+    def _unmodeled_hadronic_thresholds(self) -> dict[str, float]:
+        """Return thresholds in MeV of the missing transverse axial contributions."""
+        return {
+            fs: _HADRONIC_THRESHOLDS[fs]
+            for fs in _ETA_PION_PAIRS
+            if self._hadronic_axial_active(fs)
+        }
+
     def _unmodeled_thresholds(self) -> dict[str, float]:
-        """Return the opening energies in MeV of final states without a rate."""
-        return {"v v": 2.0 * self._mv}
+        """Return thresholds in MeV of the unmodeled annihilation contributions."""
+        thresholds = {"v v": 2.0 * self._mv}
+        if self._gvxx != 0.0 or self._gaxx != 0.0:
+            thresholds.update(self._unmodeled_hadronic_thresholds())
+        return thresholds
 
     def _require_complete_annihilation(self, e_cm: RealOrRealArray) -> None:
         energies = _real_array(e_cm, "e_cm")
@@ -597,7 +632,7 @@ class AxialVectorMediator(TheoryAnn):
         if unmodeled:
             raise ValueError(
                 "The total annihilation rate is undefined at this energy: "
-                f"{', '.join(unmodeled)} is open and this model has no rate for it."
+                f"unmodeled contributions are open for {', '.join(unmodeled)}."
             )
 
     def annihilation_cross_sections(
@@ -613,8 +648,7 @@ class AxialVectorMediator(TheoryAnn):
         Raises
         ------
         ValueError
-            If a final state this model does not compute is open, since the
-            total would omit it.
+            If an unmodeled annihilation contribution is open.
         """
         self._require_complete_annihilation(e_cm)
         return super().annihilation_cross_sections(e_cm)
@@ -632,8 +666,7 @@ class AxialVectorMediator(TheoryAnn):
         Raises
         ------
         ValueError
-            If a final state this model does not compute is open, since the
-            total would omit it.
+            If an unmodeled annihilation contribution is open.
         """
         self._require_complete_annihilation(e_cm)
         rates = {fs: fn(e_cm) for fs, fn in self.annihilation_sigma_v_funcs().items()}
@@ -649,7 +682,7 @@ class AxialVectorMediator(TheoryAnn):
         Raises
         ------
         ValueError
-            If a final state this model does not compute is open.
+            If an unmodeled annihilation contribution is open.
         """
         rates = self.annihilation_sigma_v(e_cm)
         total = rates.pop("total")
@@ -730,8 +763,9 @@ class AxialVectorMediator(TheoryAnn):
         Raises
         ------
         ValueError
-            If the mediator mass is past a channel's declared range.
-            A model in that case needs the ``width`` argument.
+            If the mediator mass lies outside a channel's declared range
+            or an unmodeled transverse decay contribution is open. A
+            ``width`` override supplies the propagator width in that case.
         """
         widths = self._visible_widths()
         dm_pair, _ = _rates.fermion_pair_densities(
@@ -744,6 +778,16 @@ class AxialVectorMediator(TheoryAnn):
     def _visible_widths(self) -> dict[str, float]:
         """Return the partial widths in MeV of the decays into Standard Model states."""
         mv = self._mv
+        unmodeled = [
+            fs
+            for fs, threshold in self._unmodeled_hadronic_thresholds().items()
+            if mv > threshold
+        ]
+        if unmodeled:
+            raise ValueError(
+                "The partial widths are undefined: the unmodeled transverse "
+                f"isoscalar axial current is open for {', '.join(unmodeled)}."
+            )
         q = np.array([mv])
         return {
             fs: float(self._densities(fs, q, decay=True)[0][0]) / (2.0 * mv)

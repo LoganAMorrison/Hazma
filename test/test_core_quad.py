@@ -1045,20 +1045,13 @@ class TestErrorBehavior:
             core_quad.quad(math.exp, 0.0, 1.0, limit=limit)
 
     def test_the_largest_accepted_limit_is_not_rejected(self) -> None:
-        # The boundary itself: INT_MAX is legal on both sides, so
-        # narrowing the guard by one would not go unnoticed.
-        #
-        # This costs nothing only because the `limit`-length workspaces
-        # are grown on demand — sized at `limit`, they would be ~80 GiB
-        # here. An earlier revision of this comment claimed the one-panel
-        # case "never allocates the full workspace", which was false at
-        # the time and is enforced now by
-        # `quad.rs::an_enormous_limit_costs_nothing_on_a_one_panel_integrand`
-        # (PR #60 review round 2).
-        assert core_quad.quad(math.exp, 0.0, 1.0, limit=2**31 - 1)[4] == 0
-        assert si.quad(math.exp, 0.0, 1.0, limit=2**31 - 1)[0] == pytest.approx(
-            math.e - 1.0, rel=SMOOTH_RTOL
-        )
+        # The Rust workspace grows on demand, so a smooth integral can
+        # verify the accepted C-int boundary. SciPy reserves arrays of
+        # length limit and needs only a modest limit for this value check.
+        value, _, _, _, status = core_quad.quad(math.exp, 0.0, 1.0, limit=2**31 - 1)
+        reference, _ = si.quad(math.exp, 0.0, 1.0, limit=16)
+        assert status == 0
+        assert value == pytest.approx(reference, rel=SMOOTH_RTOL)
 
     def test_hitting_the_subdivision_limit_reports_and_returns(self) -> None:
         # int_0^1 dx/x diverges. scipy warns and hands back the partial

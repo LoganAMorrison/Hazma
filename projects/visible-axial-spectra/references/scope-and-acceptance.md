@@ -55,13 +55,18 @@ and not embeddable in the minimal completion.
 | l+ l-, nu nubar | tree level | s/p | exact |
 | Z'Z' | t/u-channel chi exchange only (no dark Higgs) | s | simplified model |
 
-The LO axial three-pion current of Task 2 is declared to 600 MeV. The
-resonance two-kaon and eta plus two pion rates are evaluated through
+The hard vector ceilings bound both theories. Above 600 MeV the ChPT
+vector point currents are qualitative extrapolations and issue a
+warning. The LO axial three-pion current of Task 2 is declared to
+600 MeV. The resonance two-kaon and eta plus two pion rates are evaluated through
 1.6 GeV with the model quality stated in the table. The included eta'
 photon rate remains order of magnitude. The resonance charged three-pion
 vector kernel implements the omega source in the pinned HLS amplitude.
-The isoscalar-axial transverse directions and energies above 1.6 GeV lie
-outside the model.
+The isoscalar axial transverse directions and energies above 1.6 GeV
+lie outside the model. For eta plus two pions, those missing transverse
+directions block inclusive annihilation rates and computed widths when
+the source and channel are open. The per-channel functions provide the
+declared longitudinal poles and, for the charged mode, the vector box.
 
 ## Map to the integration plan and the gap list
 

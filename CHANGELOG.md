@@ -23,7 +23,8 @@ user-facing change even when no signature did.
   axial `a1` contribution to the charged three-pion current. The radiative
   meson channels include primary photon lines. Continuum and cascade
   calculations raise when a contributing channel needs an unavailable
-  decay kernel.
+  decay kernel. ChPT vector extrapolations above 600 MeV warn. Rates and
+  widths from previously released models are unchanged.
 
 - **Neutral axial source primitives** under `hazma.form_factors.axial`:
   immutable current, matching and coverage cards; explicit GeV/MeV conversion;

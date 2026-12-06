@@ -35,15 +35,19 @@ while the hypercharge-aligned benchmark has both.
   longitudinal, so their annihilation rates and associated resonance
   metadata require an axial dark-matter coupling.
 - **A rate past its provider's range raises.** Each channel rate raises
-  where an active source has no declared support. A partial width
-  requires only the transverse sources. An explicit `width` supplies the
-  total when a transverse width lies outside the modeled range. A rate at an
+  where an active source has no declared support. ChPT vector point
+  currents warn above 600 MeV within the hard channel ceilings. A partial
+  width needs every active transverse source. An explicit `width` supplies
+  the propagator width when a transverse contribution is unmodeled. A rate at an
   exact pole of zero width, where it is infinite, raises `ValueError`
   rather than returning `inf` or NaN.
-- **Totals refuse open channels without a rate.** `annihilation_cross_sections`
-  and `annihilation_sigma_v` raise while an unmodeled final state is open at a
+- **Totals require every active contribution.** `annihilation_cross_sections`
+  and `annihilation_sigma_v` raise when a missing contribution opens at a
   physical energy, `e_cm >= 2 mx`. Task 14 supplies `v v` above `2 M`.
-  Per-channel functions stay available for final states with providers.
+  An active isoscalar axial source also needs the transverse eta-pion
+  contributions. The individual eta-pion functions still give the declared
+  pole and box components. Computed decay widths and cascade weights
+  require the missing transverse current above threshold.
   Decay and limit adapters require a corresponding yield kernel for
   every channel with a positive contribution. Photon-line queries also
   support the primary photon of each radiative meson channel.

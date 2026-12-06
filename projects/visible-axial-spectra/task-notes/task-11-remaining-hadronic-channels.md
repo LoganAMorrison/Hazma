@@ -39,7 +39,8 @@ declared ChPT or resonance theory.
   activity and resonance metadata. The Python model adds validated
   `gvuu`, `gvdd` and `gvss` keyword couplings, each defaulting to zero.
   It checks each active source's upper energy limit and includes eligible
-  hadronic poles in the thermal quadrature metadata.
+  hadronic poles in the thermal quadrature metadata. ChPT vector point
+  currents warn above 600 MeV for open channels within the hard ceilings.
 - The pure ChPT three-pion axial profiles retain their exact-isospin
   kinematics and existing 600 MeV support. The resonance profile uses
   physical pion masses, the neutral pion pole for three neutral pions and
@@ -49,6 +50,11 @@ declared ChPT or resonance theory.
   or kaon pair, pseudoscalar-photon state, or eta plus two pions. Charged
   three-pion yields require the ChPT axial current with a vanishing vector
   contribution. The three-neutral-pion yield retains its photon box.
+- An active isoscalar axial source above either eta-pion threshold blocks
+  inclusive annihilation rates and computed widths. The per-channel rates
+  expose the declared pole and box components. An explicit propagator
+  width permits model construction. Cascade weights still require the
+  full set of open transverse currents.
 - The matched point-current comparison uses the legacy MeV vector model.
   The maintained GeV vector model uses separate empirical form-factor
   fits. The historical neutral-pion photon cross-section prefactor
@@ -108,11 +114,37 @@ declared ChPT or resonance theory.
 | eta pi pi | 830, 900, 957.78, 1100 |
 | eta pi0 pi0 | 822, 900, 957.78, 1100 |
 
-The final path-scoped preflight passed with `3034 passed, 16 skipped,
+Before the external review response, path-scoped preflight passed with
+`3034 passed, 16 skipped,
 4 warnings, 127 subtests passed in 103.90s (0:01:43)`. It includes the
 96×96 fix, endpoint regression, editable extension rebuild, and all changed
 documentation. The final public-impact check matched all 164 saved outputs
 bit for bit (maximum absolute difference 0.0).
+
+## Review follow-up
+
+- Public regression tests pin the compiled legacy charged-pion rate
+  after matching its pion mass, the resonance charged-three-pion
+  amplitude at 600 MeV, and the independent neutral-three-pion rate and
+  photon spectrum at 1200 MeV. In the neutral channel the pole
+  normalization is constant over phase space, so its mass rescaling
+  cancels from the normalized photon spectrum.
+- The Linux Python 3.10 and 3.11 CI jobs exhausted memory when SciPy
+  requested a 16 GiB integration workspace at `INT_MAX`. The test now
+  verifies the result and success status of the compiled Hazma
+  integrator at that limit, with a modest workspace for the SciPy
+  comparison.
+- The focused review-response command passed 179 tests in 16.99 s.
+
+  ```sh
+  python -m pytest -n 0 -q test/axial_vector_mediator test/test_core_quad.py
+  ```
+
+- Round-2 final preflight passed: `3038 passed, 16 skipped, 4 warnings,
+  127 subtests passed in 101.29s (0:01:41)`. The final public-impact
+  comparison found all 164 saved outputs unchanged, with maximum absolute
+  difference `0.0`. The captured records are `task-11-preflight-r2.log`
+  and `task-11-public-impact-r2.json`.
 
 ## Numerical impact
 
@@ -169,10 +201,11 @@ separate mediator-pair task.
 | Matched vector parity | `test_chpt_vector_pion_widths_and_rate_match_legacy_vector_model` |
 | Tau branching ratios and low-energy matching | Rust fitted tau and low-energy checks |
 | Thresholds, inputs and observation boundaries | Focused public-model suite |
-| Rebuild, preflight and public impact | Final gate above; 164 saved outputs unchanged |
+| Rebuild, preflight and public impact | Round-2 final gate passed; 164 saved outputs unchanged |
 
-The refined endpoint sweep and benchmark outputs are retained in the
-Task 11 final evidence artifact outside the repository.
+The round-2 preflight and public-impact records contain the final gate
+results. The refined endpoint sweep and benchmark outputs are retained in
+the Task 11 final evidence artifact outside the repository.
 
 ## Handoff to next task
 

@@ -50,17 +50,25 @@ The hadronic channels include charged pion pairs, charged and neutral kaon
 pairs, a neutral pseudoscalar with a photon, charged and neutral three-pion
 states, and both charge modes of :math:`\eta\pi\pi`. The latter two modes carry
 the coherent :math:`\eta,\eta'` longitudinal residues. The charged mode also
-has a transverse box-anomaly term. A total annihilation rate raises while
-the mediator-pair channel is open until its rate is supplied.
+has a transverse box-anomaly term. These individual eta-pion rates give
+the declared contributions. When an isoscalar axial source opens the
+unmodeled transverse :math:`\eta\pi\pi` contributions, annihilation
+totals and computed widths raise. An explicit ``width`` supplies the
+propagator width. Partial widths and decay branching fractions still
+require the transverse currents. Annihilation totals also raise while
+the mediator-pair channel is open.
 
 Each active source has its own energy range. The chiral axial three-pion
 source uses three neutral-pion masses at threshold and goes up to 600 MeV.
 The resonance axial calculation uses physical pion masses and goes up to
 1600 MeV. The vector charged-pion pair rate goes up to 1000 MeV. The vector
 charged three-pion and pseudoscalar-photon rates go up to 1100 MeV. The kaon
-and :math:`\eta\pi\pi` rates are evaluated through 1600 MeV. Kaon rates
-are indicative, the :math:`\eta'\gamma` rate is an order-of-magnitude
-result, and the :math:`\eta\pi\pi` rate is qualitative.
+and :math:`\eta\pi\pi` rates are evaluated through 1600 MeV. Those
+ceilings bound the evaluations. Active ChPT vector point-current results
+above 600 MeV are qualitative extrapolations and issue ``UserWarning``.
+The RChT kaon rates are indicative. The :math:`\eta'\gamma` rate is an
+order-of-magnitude result, and the declared :math:`\eta\pi\pi` rates are
+qualitative.
 ``annihilation_resonances`` reports poles of active currents within the
 range of their final state for thermal quadrature.
 
