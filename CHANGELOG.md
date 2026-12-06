@@ -15,7 +15,18 @@ user-facing change even when no signature did.
 
 ## [Unreleased]
 
+## [2.4.0] — 2026-12-06
+
 ### Added
+
+- **visible-axial-spectra project.** New axial-vector model, currents, rates,
+  polarized stable-particle yields, observation adapters, UV matching and
+  invisible meson decays, with six packaged benchmark cards, an executable
+  tutorial and a support matrix generated from runtime declarations. The
+  resonance verifier distinguishes actual tree-level widths from the
+  independently corrected comparison; its relic value is external with an
+  unresolved upstream receipt. Existing released-output audit samples are
+  unchanged.
 
 - **Invisible neutral-meson decays.** `InvisibleMesonDecays` returns pi0, eta
   and eta-prime invisible widths and branching fractions from the existing

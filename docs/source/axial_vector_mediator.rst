@@ -130,6 +130,11 @@ this across all channels. Reading one supported row does not authorize a
 channel with another unsupported component. Yield-stage kernel support
 must also be checked separately in each declaration.
 
+A dictionary-valued rest-frame yield request can be refused as a whole when
+any active open source requires an unavailable yield provider. Supported,
+modeled per-channel rates remain callable; a successful rate calculation
+does not guarantee that the corresponding yield dictionary is available.
+
 ``model.domain_flags(stage="decay")`` instead uses :math:`q=M_{Z'}` and
 transverse sources alone. It rejects an ``e_cm`` argument: a mediator's
 lab energy does not change the invariant mass of its decay. An explicit
@@ -330,7 +335,8 @@ full ``f_eff`` is about 1.90789e-5, versus the dedicated pair value
 1.89241e-5. Real emission is normalized per Born decay. Virtual corrections
 and the compensating recoil correction to the charged-lepton spectra are
 not included; the lepton emission retains the existing collinear
-Altarelli-Parisi approximation.
+Altarelli-Parisi approximation. Pair muon photons reuse that approximation;
+its soft-photon error grows near the dimuon threshold.
 
 UV model cards
 --------------
@@ -369,6 +375,13 @@ anomaly-free verdict.
 Right-handed neutrinos enter the UV anomaly sum. The low-energy model
 takes only the active left-handed neutrino coupling.
 
+For generic and single-doublet inputs, treat supplied charges as exact binary
+values. To express an intended exact ratio such as
+:math:`(q,L)=(1/6,-1/2)`, rescale to integer charges :math:`(1,-3)` and divide
+``gauge_coupling`` by six, rescaling the Higgs and every other charge
+consistently. This preserves the intended couplings without hiding a genuine
+residual in an approximately represented charge assignment.
+
 The neutral mixing treats the photon as massless and chooses the lighter
 massive state with positive new gauge-field component. Supply its physical
 mass below the unmixed Z mass. The generic card uses the VEV-squared-weighted
@@ -406,7 +419,7 @@ above dimuon threshold, and an independent UV contact are outside this
 matching prescription.
 
 Invisible meson decays
------------------------
+----------------------
 
 :class:`~hazma.axial_vector_mediator.InvisibleMesonDecays` returns the
 invisible widths in MeV and dimensionless branching fractions of
@@ -446,6 +459,10 @@ correction in the timelike source denominator. Its enhancement by
 :math:`1/\Gamma_{P,\mathrm{visible}}` at :math:`q=m_P` is absent from this
 external-meson width, so it does not define this observable's eligibility.
 No separate numerical on-shell cap is specified by that derivation.
+The leading external-pole result assumes small kinetic mixing,
+:math:`\sum_P c_P^2/M_{Z'}^2\ll1`, in this simplified description. At large
+values, leading estimates require a dressed external-meson treatment; this
+assumption is distinct from the timelike narrow-line-shape guard.
 Higher-order mixing and external-state residue corrections are not included;
 timelike annihilation line shapes retain their existing guards. The full
 decision and derivation are recorded in the project's ADR-0003.
@@ -481,3 +498,11 @@ Classes
 
 .. autoclass:: hazma.axial_vector_mediator.InvisibleMesonDecays
     :members:
+
+Benchmark tutorial and generated coverage
+-----------------------------------------
+
+.. toctree::
+   :maxdepth: 1
+
+   axial_benchmarks

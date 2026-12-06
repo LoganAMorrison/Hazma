@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "pi0-line",
+  "units": {
+    "masses": "MeV",
+    "couplings": "dimensionless",
+    "widths": "GeV"
+  },
+  "model": {
+    "mx": 67.488,
+    "mv": 1000.0,
+    "gvxx": 0.0,
+    "gaxx": 1.0,
+    "quarks": {
+      "gau": 0.0,
+      "gad": 0.0,
+      "gas": 0.0,
+      "qcd_scheme": "MSbar",
+      "scale_mev": 2000.0,
+      "provenance": "explicit benchmark current"
+    },
+    "leptons": {
+      "gvee": 0.0,
+      "gaee": 0.0,
+      "gvmumu": 0.0,
+      "gamumu": 0.0,
+      "gvtautau": 0.0,
+      "gatautau": 0.0,
+      "gnue": 0.0,
+      "gnumu": 0.0,
+      "gnutau": 0.0
+    },
+    "gvuu": 0.0,
+    "gvdd": 0.0,
+    "gvss": 0.0,
+    "gacc": 0.001,
+    "theory": "chpt"
+  },
+  "reference_source": "projects/visible-axial-spectra/references/scope-and-acceptance.md",
+  "references": {
+    "f_eff": 0.7241273
+  },
+  "scope": "Gamma-gamma-only conditional injection at the named line energy, not a meson production-rate prediction. Efficiency tables interpolate linearly in E."
+}

@@ -314,14 +314,18 @@ class Rambo(AbstractPhaseSpaceIntegrator, AbstractPhaseSpaceGenerator):
 
         Examples
         --------
-        Integrating over phase-space in batches:
+        Integrating over phase-space in batches. The fixed-seed comparison
+        permits relative roundoff of 1e-12:
 
-        >>> phase_space = PhaseSpace(cme=10.0, masses=[1.0, 2.0, 3.0])
+        >>> import numpy as np
+        >>> from hazma.phase_space import Rambo
+        >>> phase_space = Rambo(cme=10.0, masses=[1.0, 2.0, 3.0])
         >>> integrals = []
         >>> for _, weights in phase_space.generator(n=100, batch_size=10, seed=1234):
-        ...     integrals.append(np.nanmean(integrals))
-        >>> np.average(integrals)
-        0.003632349411041629
+        ...     integrals.append(np.mean(weights))
+        >>> bool(np.isclose(np.mean(integrals), 0.003685370061583063,
+        ...                 rtol=1e-12, atol=0.0))
+        True
         """
         if dtype == np.float64:
             self.__eps = 2 ** (-52)
@@ -373,13 +377,17 @@ class Rambo(AbstractPhaseSpaceIntegrator, AbstractPhaseSpaceGenerator):
 
         Examples
         --------
-        Integrating over phase-space:
+        Integrating over phase-space. The fixed-seed comparison permits
+        relative roundoff of 1e-12:
 
-        >>> phase_space = PhaseSpace(cme=10.0, masses=[1.0, 2.0, 3.0])
+        >>> import numpy as np
+        >>> from hazma.phase_space import Rambo
+        >>> phase_space = Rambo(cme=10.0, masses=[1.0, 2.0, 3.0])
         >>> integrals = []
-        >>> momenta, weights = phase_space.generator(n=100, seed=1234)
-        >>> np.average(weights)
-        0.0037198111038192366
+        >>> momenta, weights = phase_space.generate(n=100, seed=1234)
+        >>> bool(np.isclose(np.mean(weights), 0.0037198111038192366,
+        ...                 rtol=1e-12, atol=0.0))
+        True
         """
         if dtype == np.float64:
             self.__eps = 2 ** (-52)
