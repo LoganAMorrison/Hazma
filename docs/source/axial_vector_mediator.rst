@@ -68,7 +68,10 @@ feeds this final state, so an active strange vector coupling makes
 totals and computed widths undefined above its three-pion threshold.
 An explicit ``width`` supplies the propagator width. Partial widths and
 decay branching fractions still require the full transverse currents.
-Annihilation totals also raise while the mediator-pair channel is open.
+The mediator-pair channel ``v v`` contributes its exact coherent t/u rate
+and threshold ``2 mv`` to totals and thermal integration. It is not a
+mediator decay width. A thermal window crossing any other active source's
+ceiling still raises, even when the high-energy tail is very small.
 
 Each active source has its own energy range. The chiral axial
 three-pion currents and the chiral vector charged three-pion box use
@@ -86,7 +89,7 @@ qualitative.
 range of their final state for thermal quadrature.
 
 A channel whose couplings make its rate identically zero returns zero
-without a range check. The first-order meson-mixing guard applies when
+without a range check. The first-order meson-mixing guard applies to single-mediator rates when
 the dark matter has an axial coupling. A singular rate at a pole of
 zero width raises.
 
@@ -137,7 +140,8 @@ fractions inferred from an incomplete set of partial widths.
 An active rate above its hard ceiling, a failed first-order mixing guard,
 a total requiring an unmodeled open channel, or a requested unavailable
 yield raises ``UnsupportedDomainError`` (also a ``ValueError``). The
-mixing guard applies only with an axial dark-matter coupling and rejects
+mixing guard applies to single-mediator rates only with an axial dark-matter
+coupling and rejects
 :math:`\max_P\epsilon_P>0.1`; equality is allowed. It is independent of
 perturbativity. Construction and successful parameter changes emit
 ``PerturbativityWarning`` when any user coupling has
@@ -174,10 +178,44 @@ annihilation into a pseudoscalar-photon state, with energy
 :math:`(s-m_P^2)/(2\sqrt{s})`. Continuum, resolved-photon and cascade
 calculations currently require a supported decay kernel for every
 contributing final state. They raise ``UnsupportedDomainError`` for the tau pair, the
-charged pion or either kaon pair, the pseudoscalar-photon states, and
+charged pion or either kaon pair, the eta/eta-prime-photon states, and
 both charge modes of :math:`\eta\pi\pi`. The charged three-pion yield
 uses the chiral axial current. A contribution from the vector current or
-the resonance axial current also raises.
+the resonance axial current also raises. The direct ``pi0 g`` continuum
+includes the existing neutral-pion two-photon box at its exact recoil
+energy, separately from its primary photon. Dalitz e± are omitted as for
+three neutral pions. The vector-current correction to this modeled channel
+has no prompt ``pi0 gamma gamma`` emission by charge conjugation; this says
+nothing about an unrelated axial-current amplitude. Polarized mediator
+``pi0 g`` decay cascades remain unavailable.
+
+Mediator-pair production
+-----------------------
+
+``annihilation_sigma_v_funcs()["v v"]`` gives the t/u-only rate in MeV⁻²
+per annihilating pair, with the identical-boson factor included and no
+population factor. It remains available outside the spin approximation.
+``mediator_pair_density(e_cm=None)`` gives the diagonal 3×3 marginal of
+either mediator, defaulting to ``e_cm=2 mx``. Pure-vector and pure-axial
+couplings produce transverse vectors there; mixed couplings can produce a
+longitudinal fraction. Closed or zero-coupling threshold production has
+no normalized density and raises ``UnsupportedDomainError``.
+
+For nonzero velocity the density is a threshold approximation. Its guard is
+:math:`v_{\rm Moller} \leq 0.01\min(r,\sqrt{1-r})`, with
+:math:`r=M^2/m_\chi^2`. An independent 70-point trace scan found a maximum
+absolute longitudinal-fraction discrepancy of 1.82928e-4 at this guard;
+this empirical coverage is not a universal error bound. Physical spectra
+and limits raise outside the guard rather than setting the production rate
+to zero. ``mediator_pair_yields``, ``mediator_pair_counts`` and
+``mediator_pair_f_eff`` use the guarded density when ``density`` is omitted.
+An explicit density retains the conditional cascade API at other energies.
+
+Named gauge cards do not supply scalar pole masses, widths or signed
+Yukawa-times-vector residues, so they do not add dark-Higgs exchange.
+CP-even scalar exchange vanishes at initial threshold. Finite-energy
+predictions here remain the simplified t/u model, not a completed gauge
+amplitude.
 
 Polarized cascades
 ------------------
@@ -187,8 +225,8 @@ products in the lab for one mediator of lab energy ``mediator_energy``,
 above its mass, per decay into each supported open final state. The mediator's spin
 state is a 3×3 helicity ``density`` in the basis (+1, 0, −1) along its
 flight direction, Hermitian, positive semidefinite and of unit trace;
-``numpy.eye(3) / 3`` is unpolarized, and a pair produced at threshold is
-transverse, ``numpy.diag([0.5, 0.0, 0.5])``. Only the diagonal, the helicity
+``numpy.eye(3) / 3`` is unpolarized, and a pair produced at threshold by
+pure-vector or pure-axial dark couplings is transverse, ``numpy.diag([0.5, 0.0, 0.5])``. Only the diagonal, the helicity
 fractions :math:`F_\lambda`, reaches these yields, and each daughter's
 angular density about the flight direction is
 :math:`[1 + g(F_+ - F_-)P_1 + h(3F_0 - 1)P_2]/2` with the analyzing powers
@@ -238,8 +276,10 @@ larger fractions near threshold.
 Gamma-ray limits and the CMB
 ----------------------------
 
-The photon ``spectra`` add each final state's resolved prompt photons to its
-continuum. In the centre-of-mass frame the resolved density at a photon energy
+The photon ``spectra`` add each direct final state's resolved prompt photons
+to its continuum. The ``v v`` contribution retains the cascade-only boundary
+of ``mediator_pair_yields`` and includes no pair prompt radiation; an explicit
+resolved-pair-photon request raises. In the centre-of-mass frame the resolved density at a photon energy
 does not depend on a cut below that energy, so these spectra need no cut, and
 ``total_spectrum``, ``total_conv_spectrum_fn``, ``binned_limit``,
 ``unbinned_limit``, ``f_eff`` and ``cmb_limit`` use them as they use any
@@ -261,6 +301,17 @@ common-mass production, as ``rest_frame_yields`` documents, so a ``pi pi pi0``
 pair injects about 2% more than its rest energy (1224.6 MeV per 1200 MeV at
 600/450 MeV) and its efficiency is correspondingly high against an
 energy-conserving cascade.
+
+The secluded card at 100/75 MeV and ``gaxx=0.00760666`` gives
+:math:`\sigma v=4.3552308260\times10^{-26}` cm³/s and the on-shell pair
+contribution :math:`p_{\rm ann}=4.1209355585\times10^{-33}` cm³/s/MeV,
+with the symmetric-Dirac factor :math:`1/(2m_\chi)` applied once. This is
+1.287792% of the 3.2e-31 cm³/s/MeV Planck bound. The conditional electron
+cascade efficiency is 0.9544662 with Hazma's linear-in-energy deposition
+tables. The research note's total also includes a conservative off-shell
+``VVee`` bound, which is not an on-shell prediction of this implementation.
+The ordinary ``f_eff``/``cmb_limit`` adapters include the available direct
+channels as well as the pair channel.
 
 UV model cards
 --------------

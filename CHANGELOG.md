@@ -17,6 +17,21 @@ user-facing change even when no signature did.
 
 ### Added
 
+- **Axial-mediator pair production.** Exact coherent t/u ``v v`` rates enter
+  annihilation totals and thermal thresholds, with finite per-pair Møller
+  rates at initial threshold. Model-produced helicity densities feed the
+  existing pair cascades and CMB fold under a checked threshold approximation;
+  explicit conditional densities remain supported. The secluded benchmark
+  gives 4.355230826e-26 cm³/s and an on-shell deposition contribution of
+  1.287792% of the stated Planck bound. Pair prompt radiation and scalar
+  completion exchange are not included. Existing released-output audit
+  samples remain bit-identical.
+- **Direct axial-model `pi0 g` continuum photons** reuse the neutral-pion
+  two-photon box, preserving the separate primary photon and the declared
+  omission of Dalitz e±. This allows the secluded card's small direct channel
+  to enter the normal CMB adapter. Boosted `pi0 g` mediator cascades remain
+  unsupported.
+
 - **UV model cards for `AxialVectorMediator`.** `UVModelCard` matches generic
   chiral U(1)' charges, a single Higgs doublet, the hypercharge-aligned type-I
   two-doublet assignment, and the secluded L-mu minus L-tau portal. The
@@ -100,7 +115,7 @@ user-facing change even when no signature did.
   transverse LO current. The radiative photons of muons and charged pions
   stay unpolarized
   (`docs/followups/todo/axial-mediator-polarized-radiative-muon-photons.md`),
-  and a model-generated density waits for the mediator-pair channel. The
+  and the mediator-pair channel supplies the guarded model-generated density. The
   rest-frame `pi pi pi0` photon fold gains the same break point at the
   charged pions' photon edge, which moves those yields by at most 5e-10 of
   their peak and restores the sliver just inside the edge. Released public

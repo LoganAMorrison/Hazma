@@ -5,8 +5,8 @@
 //! `rest_frame_counts` for `μ⁺μ⁻`, `π⁺π⁻π⁰` and `π⁰π⁰π⁰` in the χχ̄
 //! centre-of-mass frame. Every yield is per annihilation into its final
 //! state, with each particle of that state counted, and has no prompt
-//! lines: the model's other final states are lines alone, which the
-//! Python layer declares.
+//! lines, which the Python layer declares separately. The `π⁰γ` continuum
+//! reuses the same neutral-pion box at its two-body recoil energy.
 //!
 //! # Parent spectra
 //!
@@ -138,6 +138,18 @@ pub(super) fn neutral_pion_photons(probe: Probe, gamma: f64, gamma_beta: f64) ->
             Probe::Density(e) => box_density(e, energy, 0.0, gamma, gamma_beta),
             Probe::Bin(low, high) => box_fraction(low, high, energy, 0.0, gamma, gamma_beta),
         }
+}
+
+/// Continuum photons from `π⁰γ` at invariant energy `q` in MeV, per
+/// final state. The primary photon is excluded, as is the pion Dalitz decay.
+pub fn neutral_pion_gamma_photons(probe: Probe, q: f64) -> f64 {
+    if q <= MASS_PI0 {
+        return 0.0;
+    }
+    let ratio = q / MASS_PI0;
+    let gamma = 0.5 * (ratio + ratio.recip());
+    let gamma_beta = (q - MASS_PI0) * (q + MASS_PI0) / (2.0 * q * MASS_PI0);
+    neutral_pion_photons(probe, gamma, gamma_beta)
 }
 
 /// The energy densities of the three pions of one LO final state.

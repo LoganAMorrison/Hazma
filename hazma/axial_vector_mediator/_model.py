@@ -195,7 +195,7 @@ class AxialVectorMediator(TheoryAnn):
 
     Notes
     -----
-    Every rate follows the master formula of the mediator note
+    Single-mediator rates follow the master formula of the mediator note
     (``eq:ax-master``),
 
     .. math::
@@ -221,8 +221,8 @@ class AxialVectorMediator(TheoryAnn):
     :data:`hazma.parameters.neutral_pion_mass`, through 600 MeV. The RChT
     charged three-pion current uses physical masses through 1600 MeV.
     The active vector and axial sources of each channel are checked
-    against their own support. With an axial dark-matter coupling, rates
-    raise when a parameter of `AxialMesonPoles.mixing_expansion` exceeds
+    against their own support. With an axial dark-matter coupling,
+    single-mediator rates raise when a parameter of `AxialMesonPoles.mixing_expansion` exceeds
     `MIXING_GUARD`, outside the first-order treatment of the poles. Rates
     also raise on an exact pole of zero width. ChPT vector point-current
     results above 600 MeV are qualitative extrapolations and issue a
@@ -232,7 +232,10 @@ class AxialVectorMediator(TheoryAnn):
     Totals and computed widths require the transverse isoscalar axial
     eta-pion currents and the resonance strange-vector three-pion
     current when the respective sources and channels are open.
-    Annihilation totals also raise while ``"v v"`` is open.
+    The ``"v v"`` rate uses exact coherent t/u fermion exchange and no
+    dark-Higgs exchange. Gauge cards alone do not specify scalar masses,
+    widths or signed residues. Its production has no mediator-width factor
+    or meson-mixing insertion.
 
     `rest_frame_yields`, `rest_frame_counts` and `rest_frame_lines` give the
     photon, e⁺, e± and neutrino yields of each final state in the
@@ -244,7 +247,7 @@ class AxialVectorMediator(TheoryAnn):
     products of a moving mediator's decays from its helicity density, and
     `mediator_pair_yields` and `mediator_pair_counts` the inclusive yield of
     a mediator pair. The yields and cascades hold no prompt radiation, and
-    `spectra` alone adds it: `rest_frame_resolved_photons`,
+    `spectra` adds it for direct final states only: `rest_frame_resolved_photons`,
     `mediator_decay_resolved_photons` and their counts give the
     real-emission photons above an infrared cut.
     `mediator_pair_f_eff` is the CMB deposition efficiency of a mediator
@@ -533,13 +536,14 @@ class AxialVectorMediator(TheoryAnn):
                 if declaration.ceiling_mev is None
                 else q <= declaration.ceiling_mev
             )
-            supported = ~(active & open_) | (declaration.rate & within & mixing)
+            source_mixing = np.ones(q.shape, dtype=bool) if source == "dark" else mixing
+            supported = ~(active & open_) | (declaration.rate & within & source_mixing)
             flag = DomainFlags(
                 declaration,
                 active,
                 _scalar_or_array(np.asarray(open_)),
                 _scalar_or_array(np.asarray(within)),
-                _scalar_or_array(mixing.copy()),
+                _scalar_or_array(source_mixing.copy()),
                 _scalar_or_array(np.asarray(supported)),
                 (
                     _scalar_or_array(
@@ -626,6 +630,8 @@ class AxialVectorMediator(TheoryAnn):
 
     def _rate_vanishes(self, final_state: str) -> bool:
         """Whether a final state's annihilation rate is identically zero."""
+        if final_state == "v v":
+            return self._gvxx == self._gaxx == 0.0
         needs_axial = final_state in _LONGITUDINAL_ONLY
         if self._gaxx == 0.0 and (needs_axial or self._gvxx == 0.0):
             return True
@@ -669,7 +675,7 @@ class AxialVectorMediator(TheoryAnn):
     @staticmethod
     def list_annihilation_final_states() -> list[str]:
         """Return the annihilation final states this model computes."""
-        return [*_FERMION_PAIRS, *_THREE_PIONS, "g g", *_HADRONIC_THRESHOLDS]
+        return [*_FERMION_PAIRS, *_THREE_PIONS, "g g", *_HADRONIC_THRESHOLDS, "v v"]
 
     def _sigma_v(self, final_state: str, e_cm: RealOrRealArray) -> float | np.ndarray:
         energies = _real_array(e_cm, "e_cm")
@@ -678,7 +684,7 @@ class AxialVectorMediator(TheoryAnn):
         flat = energies.reshape(-1)
         rate = np.zeros_like(flat)
         thresholds = [
-            d.threshold_mev
+            2.0 * self._mv if d.source == "dark" else d.threshold_mev
             for d in domain_declarations(self._theory)
             if d.channel == final_state
             and d.rate
@@ -689,13 +695,17 @@ class AxialVectorMediator(TheoryAnn):
         open_ = (flat >= 2.0 * self._mx) & (flat > min(thresholds))
         if np.any(open_) and not self._rate_vanishes(final_state):
             q = np.ascontiguousarray(flat[open_])
-            if self._gaxx != 0.0:
-                # The dropped second mixing insertion rescales only the
-                # longitudinal contact, which needs an axial coupling.
-                self._check_mixing(q)
-            transverse, longitudinal = self._densities(final_state, q)
-            dark = (self._mx, self._gvxx, self._gaxx, self._mv, self._width_v)
-            values = _rates.sigma_v(q, transverse, longitudinal, dark)
+            if final_state == "v v":
+                dark_pair = (self._mx, self._gvxx, self._gaxx, self._mv)
+                values = _rates.mediator_pair_sigma_v(q, dark_pair)
+            else:
+                if self._gaxx != 0.0:
+                    # The dropped second mixing insertion rescales only the
+                    # longitudinal contact, which needs an axial coupling.
+                    self._check_mixing(q)
+                transverse, longitudinal = self._densities(final_state, q)
+                dark = (self._mx, self._gvxx, self._gaxx, self._mv, self._width_v)
+                values = _rates.sigma_v(q, transverse, longitudinal, dark)
             if not np.all(np.isfinite(values)):
                 raise ValueError(
                     f"The {final_state} rate is singular at an exact pole of zero "
@@ -837,7 +847,8 @@ class AxialVectorMediator(TheoryAnn):
         for d in domain_declarations(self._theory):
             if d.rate and self._source_active(d.channel, d.source, decay=False):
                 thresholds[d.channel] = min(
-                    thresholds.get(d.channel, np.inf), d.threshold_mev
+                    thresholds.get(d.channel, np.inf),
+                    2.0 * self._mv if d.source == "dark" else d.threshold_mev,
                 )
         return {
             fs: thresholds[fs]
@@ -1047,7 +1058,24 @@ class AxialVectorMediator(TheoryAnn):
         columns = points.size - 1 if binned else points.size
         if self._yield_vanishes(final_state, e_cm):
             return np.zeros((rows, columns))
+        if final_state == "v v":
+            density = self.mediator_pair_density(e_cm)
+            mediator, helicities, decays = self._mediator_decays(e_cm / 2.0, density)
+            branching = self._pair_branching_fractions()
+            return sum(
+                (
+                    2.0
+                    * branching[fs]
+                    * self._cascade(
+                        fs, product, points, (mediator, helicities), binned=binned
+                    )
+                    for fs in decays
+                ),
+                np.zeros((rows, columns)),
+            )
         self._require_hadronic_yield(final_state, e_cm)
+        if final_state == "pi0 g" and product == "photon":
+            return np.asarray([_rates.radiative_pion_photons(points, binned, e_cm)])
         if final_state == "mu mu":
             polarization = self._muon_polarization(e_cm)
             return _rates.muon_pair_yields(
@@ -1063,6 +1091,7 @@ class AxialVectorMediator(TheoryAnn):
             )
             return _rates.three_pion_yields(product, points, binned, parents)
         # Lepton and neutrino pairs and "g g" are primary lines alone.
+        # The neutral-pion Dalitz mode is omitted, as for three pions.
         return np.zeros((rows, columns))
 
     @staticmethod
@@ -1265,6 +1294,11 @@ class AxialVectorMediator(TheoryAnn):
         """Return one open final state's resolved photons, as `_continuum` does."""
         if self._yield_vanishes(final_state, e_cm):
             return np.zeros(points.size - 1 if binned else points.size)
+        if final_state == "v v":
+            raise UnsupportedDomainError(
+                "The mediator-pair prompt-radiation contribution is unavailable; "
+                "normal pair spectra include cascade continuum only."
+            )
         self._require_hadronic_yield(final_state, e_cm, yield_stage="resolved_photons")
         emission = (parameters.alpha_em, cut)
         if final_state == "pi pi pi0":
@@ -1493,7 +1527,8 @@ class AxialVectorMediator(TheoryAnn):
         A daughter's angular density about that direction is
         :math:`[1 + g(F_+ - F_-)P_1 + h(3F_0 - 1)P_2]/2`, so
         :math:`F_0 = 1/3` with :math:`F_+ = F_-` boosts an isotropic decay;
-        pair production at threshold is transverse, :math:`F_0 = 0`. The
+        pure-vector or pure-axial pair production at threshold is transverse,
+        :math:`F_0 = 0`; mixed couplings can produce longitudinal vectors. The
         fermion pairs take their analyzing powers and each fermion's spin
         from the tree-level helicity amplitudes, and a muon decays with its
         lab helicity, which the boost mixes with its spin in the decay
@@ -1733,13 +1768,66 @@ class AxialVectorMediator(TheoryAnn):
             total += 2.0 * branching[fs] * np.asarray(value)
         return total
 
+    def mediator_pair_density(self, e_cm: float | None = None) -> np.ndarray:
+        r"""Return the near-threshold production helicity density of either mediator.
+
+        Parameters
+        ----------
+        e_cm : float, optional
+            Centre-of-mass energy in MeV; defaults to ``2 mx``.
+
+        Returns
+        -------
+        numpy.ndarray
+            Dimensionless 3x3 diagonal matrix in the (+1, 0, -1) helicity
+            basis along each mediator's flight direction.
+
+        Raises
+        ------
+        UnsupportedDomainError
+            If threshold production has zero rate or the energy lies outside
+            the checked threshold-density approximation. The exact t/u rate
+            remains available through ``annihilation_sigma_v_funcs()["v v"]``.
+
+        Notes
+        -----
+        The t/u density is exact at ``e_cm=2 mx``. Finite-energy use requires
+        ``v_Moller <= 0.01 min(r, sqrt(1-r))``, with ``r=(mv/mx)**2``.
+        A 70-point independent trace scan found maximum absolute longitudinal
+        fraction error 1.82928e-4 within this empirical guard; it is not a
+        rigorous bound. Gauge cards supply no scalar spectrum or signed
+        residues, so no dark-Higgs exchange is inferred from them.
+        """
+        q = (
+            2.0 * self._mx
+            if e_cm is None
+            else _finite_real(e_cm, "e_cm", positive=True)
+        )
+        dark = (self._mx, self._gvxx, self._gaxx, self._mv)
+        fractions = _rates.mediator_pair_threshold_helicities(dark)
+        if q < 2.0 * self._mx or fractions is None:
+            raise UnsupportedDomainError(
+                "The mediator-pair threshold density is undefined for zero-rate "
+                "or closed threshold production."
+            )
+        r = (self._mv / self._mx) ** 2
+        gap = (self._mx - self._mv) * (self._mx + self._mv) / self._mx**2
+        velocity = 2.0 * np.sqrt((q - 2.0 * self._mx) * (q + 2.0 * self._mx)) / q
+        if velocity > 0.01 * min(r, np.sqrt(gap)):
+            raise UnsupportedDomainError(
+                "The energy is outside the mediator-pair threshold-density "
+                "approximation; provide an explicit conditional density or "
+                "request the exact production rate alone."
+            )
+        return np.diag(fractions)
+
     def mediator_pair_yields(
         self,
         energies: RealOrRealArray,
         mediator_energy: float,
         *,
         product: str,
-        density: np.ndarray,
+        density: np.ndarray | None = None,
     ) -> float | np.ndarray:
         r"""Return the inclusive lab yield :math:`dN/dE` of a mediator pair.
 
@@ -1754,8 +1842,11 @@ class AxialVectorMediator(TheoryAnn):
 
         Parameters
         ----------
-        energies, mediator_energy, product, density
+        energies, mediator_energy, product
             As in `mediator_decay_yields`.
+        density : numpy.ndarray, optional
+            Explicit conditional helicity density. If omitted, use
+            `mediator_pair_density` at twice ``mediator_energy``.
 
         Returns
         -------
@@ -1765,12 +1856,18 @@ class AxialVectorMediator(TheoryAnn):
 
         Raises
         ------
+        UnsupportedDomainError
+            If density is omitted and `mediator_pair_density` rejects the
+            production energy or the zero-rate threshold state.
         ValueError
             As `mediator_decay_yields` does, when `partial_widths` raises
             because a decay this model does not compute is open, even when a
             ``width`` override supplies the total, and when a ``width`` of
             zero leaves open decays without a branching fraction.
         """
+        if density is None:
+            energy = _finite_real(mediator_energy, "mediator_energy", positive=True)
+            density = self.mediator_pair_density(2.0 * energy)
         branching = self._pair_branching_fractions()
         per_decay = self.mediator_decay_yields(
             energies, mediator_energy, product=product, density=density
@@ -1786,7 +1883,7 @@ class AxialVectorMediator(TheoryAnn):
         mediator_energy: float,
         *,
         product: str,
-        density: np.ndarray,
+        density: np.ndarray | None = None,
     ) -> np.ndarray:
         """Return the inclusive lab yield of a mediator pair in energy bins.
 
@@ -1795,8 +1892,11 @@ class AxialVectorMediator(TheoryAnn):
 
         Parameters
         ----------
-        edges, mediator_energy, product, density
+        edges, mediator_energy, product
             As in `mediator_decay_counts`.
+        density : numpy.ndarray, optional
+            Explicit conditional helicity density. If omitted, use
+            `mediator_pair_density` at twice ``mediator_energy``.
 
         Returns
         -------
@@ -1806,9 +1906,15 @@ class AxialVectorMediator(TheoryAnn):
 
         Raises
         ------
+        UnsupportedDomainError
+            If density is omitted and `mediator_pair_density` rejects the
+            production energy or the zero-rate threshold state.
         ValueError
             As `mediator_pair_yields` does.
         """
+        if density is None:
+            energy = _finite_real(mediator_energy, "mediator_energy", positive=True)
+            density = self.mediator_pair_density(2.0 * energy)
         branching = self._pair_branching_fractions()
         per_decay = self.mediator_decay_counts(
             edges, mediator_energy, product=product, density=density
@@ -1849,7 +1955,9 @@ class AxialVectorMediator(TheoryAnn):
                 )
         return deposited
 
-    def mediator_pair_f_eff(self, *, density: np.ndarray, x_kd: float = 1e-4) -> float:
+    def mediator_pair_f_eff(
+        self, *, density: np.ndarray | None = None, x_kd: float = 1e-4
+    ) -> float:
         r"""Return the CMB deposition efficiency of a mediator pair.
 
         It is the :math:`f_\mathrm{eff}` of annihilation into
@@ -1862,10 +1970,11 @@ class AxialVectorMediator(TheoryAnn):
 
         Parameters
         ----------
-        density : numpy.ndarray
+        density : numpy.ndarray, optional
             The mediators' shared 3x3 helicity density, as in
-            `mediator_decay_yields`; pair production at threshold is
-            transverse, ``diag(1/2, 0, 1/2)``.
+            `mediator_decay_yields`. If omitted, use the guarded model density
+            from `mediator_pair_density`. Pure-vector or pure-axial threshold
+            production is transverse, ``diag(1/2, 0, 1/2)``.
         x_kd : float, optional
             :math:`T_\mathrm{kd}/m_\chi`, positive, as in `f_eff`.
 
@@ -1877,9 +1986,12 @@ class AxialVectorMediator(TheoryAnn):
 
         Raises
         ------
+        UnsupportedDomainError
+            If density is omitted and `mediator_pair_density` rejects the
+            production energy or the zero-rate threshold state.
         ValueError
-            If the mediator pair is closed, with the mediator at least as
-            heavy as the dark matter, or as `mediator_pair_yields` raises.
+            If the CMB centre-of-mass energy does not exceed twice the
+            mediator mass, or as `mediator_pair_yields` raises.
 
         Notes
         -----
@@ -1902,6 +2014,8 @@ class AxialVectorMediator(TheoryAnn):
                 "The mediator pair is closed: its energy does not exceed twice "
                 "the mediator mass."
             )
+        if density is None:
+            density = self.mediator_pair_density(e_cm)
         branching = self._pair_branching_fractions()
         mediator, helicities, decays = self._mediator_decays(e_cm / 2.0, density)
         deposited = sum(
@@ -1988,7 +2102,8 @@ class AxialVectorMediator(TheoryAnn):
         """
         continuum = self._final_state_yield(final_state, "photon", energies, e_cm)
         points = np.ascontiguousarray(np.reshape(energies, -1), dtype=float)
-        if points.size == 0:
+        if points.size == 0 or final_state == "v v":
+            # Pair cascades retain their continuum-only radiation boundary.
             return continuum
         radiation = self._radiation(
             final_state, points, float(e_cm), float(points.min()), binned=False

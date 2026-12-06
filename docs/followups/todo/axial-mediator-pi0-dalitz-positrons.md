@@ -1,4 +1,4 @@
-# The axial mediator's three-pion yields omit the π⁰ Dalitz e±
+# The axial mediator's neutral-pion yields omit the π⁰ Dalitz e±
 
 - **Added:** 2026-10-23
 - **Source:** `projects/visible-axial-spectra/` Task 6, deferred by user
@@ -9,6 +9,7 @@
   `AxialVectorMediator` that leans on the `pi0 pi0 pi0` channel, whose
   only e± source is this decay, or a comparison of the `pi pi pi0`
   e± yield below the muon-decay continuum, where the Dalitz pairs sit.
+  The direct `pi0 g` continuum added in Task 14 shares this omission.
 
 ## Why
 
@@ -21,6 +22,10 @@ zero where the physical yield is about 0.035 e⁺ per annihilation. For
 `pi pi pi0` it adds 0.0117 e⁺ per annihilation to a yield of about one,
 1.2%, concentrated at low energies, where it may be a larger share of the
 continuum.
+
+The direct `pi0 g` continuum uses the same gamma-gamma-only pion response.
+It also needs one Dalitz e⁺ and e⁻ per pion, weighted by that branching
+fraction, at the channel's exact two-body recoil energy.
 
 Hazma has no π⁰ Dalitz e± kernel to reuse: `hazma.spectra._positron`
 has no neutral-pion function.
@@ -37,7 +42,7 @@ one e⁺ and one e⁻ per Dalitz decay, so the `"positron"` product gains
 `BR(γ e⁺ e⁻)` per π⁰ and the charge-summed product twice that. Pin the
 count per π⁰ against the branching fraction and the pair-mass spectrum
 against the Kroll-Wada form at a few masses. Record the moved
-`pi0 pi0 pi0` and `pi pi pi0` e± yields in `CHANGELOG.md` under
+`pi0 pi0 pi0`, `pi pi pi0` and `pi0 g` e± yields in `CHANGELOG.md` under
 `Changed`, since the published zero becomes a number.
 
 ## Entry points
