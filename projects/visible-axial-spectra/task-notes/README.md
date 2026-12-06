@@ -18,7 +18,7 @@
 | 8 | Resolved photons | 6; 7 for polarized boosts | Complete | `task-8-resolved-photons.md` |
 | 9 | Observation adapters | 6, 7; standalone `_f_eff_helper` PR | Complete | `task-9-observation-adapters.md` |
 | 10 | Fitted input overlays (optional) | 5; 6-9 for derived yields | Not started | — |
-| 11 | Remaining hadronic channels | 5 | Not started | — |
+| 11 | Remaining hadronic channels | 5 | Complete | `task-11-remaining-hadronic-channels.md` |
 | 12 | UV model cards | 3 | Not started | — |
 | 13 | Validity and domain guards | 5, 11 | Not started | — |
 | 14 | Mediator pair channels | 5, 12 | Not started | — |
@@ -63,8 +63,9 @@ Tasks 4 and 12 have no dependency on each other and can run in parallel.
 - Task 9 adds `rust/src/kernels/deposition.rs` and the observation adapters
   (CMB `f_eff`, gamma-ray limits and the spectra hook) on
   `AxialVectorMediator`. The `_spectrum_funcs` photons now include prompt
-  radiation, so a channel added later must give `_radiation` a branch or a
-  zero.
+  radiation. Task 11 adds hadronic rates and primary radiative lines.
+  Open channels need their own normalized continuum and cascade kernels
+  before those observation paths can use them.
 
 ## Numerical impact so far
 
@@ -128,22 +129,21 @@ sums at threshold.
 
 ## Handoff to next task
 
-Task 10 (fitted input overlays) is next and optional: if it is not done it
-moves to a follow-on project (`PLAN.md` Scope). Read PLAN Task 10, ADR-0001
-(provenance and the source-longitudinal versus helicity distinction), ADR-0002
-(Rust kernels and the NumPy oracle) and ADR-0003, then the Task 9 handoff in
-`task-9-observation-adapters.md`. An overlay changes the sources that Tasks
-2-4 build, so a derived yield or deposition reaches the gamma-ray and CMB
-limits only through the Task 6-9 spectra. Task 14 can route `"v v"` through
+Task 12 can use the `gvuu`, `gvdd` and `gvss` couplings added by Task 11
+alongside the axial current and lepton card. Task 13 can now consolidate
+validity and domain guards across Task 5 and Task 11 channels. Task 10 is
+optional and moves to follow-on work at closeout.
+Task 14 can route `"v v"` through
 `mediator_pair_f_eff`'s fold once it supplies the pair's density and sigma v,
 and the pair efficiency holds no prompt radiation.
 
 The public contract of the cascades is the "Polarized cascades" section of
 `docs/source/axial_vector_mediator.rst`. A new channel needs an `Analyzer`
 (or, for a multibody decay, energy and alignment densities) and a `Decay` arm
-in `polarized_cascade::Cascade`, and a branch or a zero in
-`AxialVectorMediator._radiation`. Binned three-pion photons are slow because
-radiative charged-pion photons are integrated over each bin inside the fold:
+in `polarized_cascade::Cascade`, and an applicable
+`AxialVectorMediator._radiation` implementation. Binned three-pion photons
+are slow because radiative charged-pion photons are integrated over each
+bin inside the fold:
 about 20 ms per bin for 500 bins of 1.8 MeV and about 150 ms per bin for wide
 bins, with timings that vary with machine load. Task 14 should pass its
 threshold helicity fractions as `numpy.diag([F₊, F₀, F₋])`.
@@ -152,11 +152,11 @@ Earlier handoffs still apply. `polarized_muon.rs` takes the effective
 polarization `P`: the μ⁻ helicity, which is minus the μ⁺ helicity, pinned by
 `spinor_oracle.fermion_polarization`. Two follow-ups sit under
 `docs/followups/todo/`: `axial-mediator-pi0-dalitz-positrons.md` and
-`axial-mediator-polarized-radiative-muon-photons.md`. Tasks 11 and 14 remove
-their final states from `AxialVectorMediator._unmodeled_thresholds` and add
-their channels to `list_annihilation_final_states`; Task 11 also adds vector
-quark couplings. The new `hazma._core.axial_vector_mediator` submodule is
-exempt from the parity corpus through
+`axial-mediator-polarized-radiative-muon-photons.md`. Task 14 removes
+the mediator-pair entry from `AxialVectorMediator._unmodeled_thresholds`
+and adds `v v` to `list_annihilation_final_states`. The
+`hazma._core.axial_vector_mediator` submodule is exempt from the parity
+corpus through
 `test/parity/cases.py::_CORE_NEW_PHYSICS_MODULES`. Task 15 can take
 `AxialMesonPoles.invisible_widths` as its residue input; see "Handoff to Next
 Task" in `task-4-coherent-longitudinal-poles.md`. Neutral poles require the

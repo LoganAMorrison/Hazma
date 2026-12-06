@@ -133,7 +133,7 @@ impl MesonBlock {
     /// keeps a zero-width pole finite. A meson with `a_P = 0` drops out
     /// exactly, even at its own zero-width pole. Only a singular `D` remains
     /// singular: a coupled zero-width pole with the cut closed.
-    fn coherent_sum(
+    pub(super) fn coherent_sum(
         &self,
         q: f64,
         b: &[f64; 3],

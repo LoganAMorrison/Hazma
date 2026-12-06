@@ -17,9 +17,9 @@ error.
 |---|---|---|---|
 | Master formula vs spin-1 f fbar rate at zero width | 5e-16 relative | `sec:ax-match` | 5 |
 | Master formula vs explicit spinors, all V and A couplings nonzero | 2e-14 relative | `sec:ax-match` | 5 |
-| Pure-vector limit vs Hazma sigma v(pi+ pi-), Gamma(V -> pi pi), Gamma(V -> pi0 gamma) | <= 3e-14 relative | `sec:hazma-pi0g` | 11 |
+| Pure-vector limit vs Hazma sigma v(pi+ pi-), Gamma(V -> pi pi), Gamma(V -> pi0 gamma) | <= 3e-14 relative with matched inputs | `sec:hazma-pi0g` | 11 |
 | a1 fit (m_A = 1230 MeV, Gamma_A = 420 MeV): kappa_A, beta | 0.1539, 0.9408 | `sec:ax-match` | 11 |
-| BR(tau -> pi- pi- pi+ nu), BR(tau -> pi- 2pi0 nu) from the fit | 9.03%, 9.23% (PDG 8.99, 9.26) | `sec:ax-match` | 11 |
+| BR(tau -> pi- pi- pi+ nu), BR(tau -> pi- 2pi0 nu) from the fit, published quadrature | 9.03%, 9.23% (PDG 8.99, 9.26) | `sec:ax-match` | 11 |
 | Mean e+ energy per pi+ at rest, polarized / unpolarized muon | 36.94069288635647 / 38.430221 MeV | `sec:k22` | 6 |
 | Cascade f_eff, A -> pi+ pi- pi0, 600/450 MeV (note: spin-corrected 0.3967, unpolarized 0.4022; Hazma's mass hybrid, Task 9) | 0.4021864 | `tab:spd-cascade` | 9 |
 | Cascade f_eff, A -> pi+ pi- pi0, 900/500 MeV (note: spin-corrected 0.3705, unpolarized 0.3750; Hazma's mass hybrid, Task 9) | 0.3750662 | `tab:spd-cascade` | 9 |
@@ -48,16 +48,30 @@ and not embeddable in the minimal completion.
 | pi+ pi- | isovector vector: contact + rho | s (g_V^chi), p (g_A^chi) | up to about 1 GeV |
 | K Kbar | vector: contact + rho, omega, phi | s/p | indicative |
 | pi0 gamma, eta gamma, eta' gamma | vector: WZW + VMD | s/p | up to about 1.1 GeV; eta' order of magnitude |
-| pi+ pi- pi0 | vector isoscalar (omega, phi); axial isovector (contact, pion pole, Z' rho pi, a1 -> rho pi) | V: s; A: p (A_T) + s (A_L) | up to about 1.1 GeV (V), 1.6 GeV (A) |
+| pi+ pi- pi0 | vector isoscalar (omega in RChT); axial isovector (contact, pion pole, Z' rho pi, a1 -> rho pi) | V: s; A: p (A_T) + s (A_L) | up to about 1.1 GeV (V), 1.6 GeV (A) |
 | 3pi0 | axial, pion pole only | s (A_L) | as above |
 | eta pi pi | vector box anomaly; axial eta and eta' poles | s/p; s | qualitative |
 | gamma gamma | axial longitudinal only | s | LO poles + triangles |
 | l+ l-, nu nubar | tree level | s/p | exact |
 | Z'Z' | t/u-channel chi exchange only (no dark Higgs) | s | simplified model |
 
-The LO three-pion current of Task 2 is declared to 600 MeV. K Kbar, eta' gamma,
-isoscalar-axial transverse channels and anything above 1.6 GeV are outside the
-resonance model's range.
+The hard vector ceilings bound both theories. Above 600 MeV the ChPT
+vector point currents are qualitative extrapolations and issue a
+warning. The LO axial three-pion current of Task 2 is declared to
+600 MeV. The ChPT charged three-pion vector box shares the axial
+common-mass threshold of three neutral pion masses. The resonance
+two-kaon and eta plus two pion rates are evaluated through 1.6 GeV with
+the model quality stated in the table. The included eta' photon rate
+remains order of magnitude. The resonance charged three-pion vector
+kernel implements the omega source in the pinned HLS amplitude. The
+physical phi contribution needs a separate strange-vector current, so
+inclusive rates and computed widths raise for active strange-vector
+RChT above the physical charged three-pion threshold.
+The isoscalar axial transverse directions and energies above 1.6 GeV
+lie outside the model. For eta plus two pions, those missing transverse
+directions block inclusive annihilation rates and computed widths when
+the source and channel are open. The per-channel functions provide the
+declared longitudinal poles and, for the charged mode, the vector box.
 
 ## Map to the integration plan and the gap list
 

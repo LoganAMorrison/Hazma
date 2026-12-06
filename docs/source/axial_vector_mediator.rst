@@ -5,21 +5,20 @@ Overview
 --------
 
 The ``axial_vector_mediator`` module contains a model in which dark matter
-couples to a spin-1 mediator :math:`Z'` through vector and axial currents,
+couples to a spin-1 mediator :math:`Z'` through vector and axial currents.
 
 .. math::
 
     \mathcal{L} \supset Z'_\mu \bar{\chi}\gamma^\mu
     \left(g_{V}^{\chi} + g_{A}^{\chi}\gamma_5\right)\chi,
 
-while the Standard Model couples through the axial light-quark current of an
-:class:`~hazma.form_factors.axial.AxialCurrent` and through the lepton and
-neutrino couplings of :class:`~hazma.axial_vector_mediator.LeptonCouplings`.
-Below 1 GeV the quark current is evaluated with the hadronic theory chosen by
-the required ``theory`` argument. Only ``"chpt"``, the U(3) leading-order chiral
-Lagrangian with the Wess-Zumino-Witten term, is implemented; ``"rcht"`` raises
-``NotImplementedError``. A model instance uses one theory and never sums over
-theories.
+The Standard Model couples through the axial light-quark current of an
+:class:`~hazma.form_factors.axial.AxialCurrent`, optional vector
+light-quark couplings, and the lepton and neutrino couplings of
+:class:`~hazma.axial_vector_mediator.LeptonCouplings`. The required
+``theory`` argument chooses U(3) leading-order chiral perturbation theory
+with the Wess-Zumino-Witten action (``"chpt"``) or hidden local symmetry
+with vector resonances and the fitted axial :math:`a_1` (``"rcht"``).
 
 The model parameters are:
 
@@ -31,7 +30,9 @@ The model parameters are:
 5. ``leptons``: the charged-lepton and neutrino couplings,
 6. ``gacc``: the charm axial coupling, which enters only the two-photon
    triangle,
-7. ``width``: an optional total width that replaces the sum of partial widths.
+7. ``width``: an optional total width that replaces the sum of partial widths,
+8. ``gvuu``, ``gvdd``, ``gvss``: dimensionless vector couplings to the three
+   light quarks, each defaulting to zero.
 
 Rates
 -----
@@ -45,20 +46,40 @@ final state; the thermal-average, gamma-ray and CMB code apply those. The
 mediator width dresses only the transverse pole, and the source-longitudinal
 density contributes a non-resonant contact term.
 
-A rate raises instead of returning zero where the model has no provider: past
-the declared range of a channel (600 MeV for three pions, 1600 MeV for two
-photons), where the first-order meson mixing treatment fails, and, for totals
-and widths, while the mediator-pair channel or an :math:`\eta\pi\pi` channel is
-open. A channel whose couplings make its rate identically zero returns zero
-without a range check and never closes a thermal-average window. ``g g`` and
-``pi0 pi0 pi0`` have no transverse density, so they vanish without an axial
-dark matter coupling, and the meson poles are then not listed as resonances.
-The first-order mixing treatment is checked only when the axial dark matter
-coupling is nonzero, and a rate at an exact pole of zero width raises. The
-``pi pi pi0`` and ``pi0 pi0 pi0`` channels open at three times the neutral pion
-mass, because the leading-order action has one common pion mass, so the
-physical charged-pion threshold is not modeled. The :math:`\eta\pi\pi` guard
-covers both ``eta pi pi`` and ``eta pi0 pi0``.
+The hadronic channels include charged pion pairs, charged and neutral kaon
+pairs, a neutral pseudoscalar with a photon, charged and neutral three-pion
+states, and both charge modes of :math:`\eta\pi\pi`. The latter two modes carry
+the coherent :math:`\eta,\eta'` longitudinal residues. The charged mode also
+has a transverse box-anomaly term. These individual eta-pion rates give
+the declared contributions. When an isoscalar axial source opens the
+unmodeled transverse :math:`\eta\pi\pi` contributions, annihilation
+totals and computed widths raise. The RChT charged three-pion
+calculation gives the omega and axial currents. The physical phi also
+feeds this final state, so an active strange vector coupling makes
+totals and computed widths undefined above its three-pion threshold.
+An explicit ``width`` supplies the propagator width. Partial widths and
+decay branching fractions still require the full transverse currents.
+Annihilation totals also raise while the mediator-pair channel is open.
+
+Each active source has its own energy range. The chiral axial
+three-pion currents and the chiral vector charged three-pion box use
+three neutral-pion masses at threshold. The chiral axial currents go up
+to 600 MeV. The resonance calculation uses the physical pion masses,
+with the axial currents evaluated through 1600 MeV. The vector charged-pion pair rate goes up to 1000 MeV. The vector
+charged three-pion and pseudoscalar-photon rates go up to 1100 MeV. The kaon
+and :math:`\eta\pi\pi` rates are evaluated through 1600 MeV. Those
+ceilings bound the evaluations. Active ChPT vector point-current results
+above 600 MeV are qualitative extrapolations and issue ``UserWarning``.
+The RChT kaon rates are indicative. The :math:`\eta'\gamma` rate is an
+order-of-magnitude result, and the declared :math:`\eta\pi\pi` rates are
+qualitative.
+``annihilation_resonances`` reports poles of active currents within the
+range of their final state for thermal quadrature.
+
+A channel whose couplings make its rate identically zero returns zero
+without a range check. The first-order meson-mixing guard applies when
+the dark matter has an axial coupling. A singular rate at a pole of
+zero width raises.
 
 Yields
 ------
@@ -78,20 +99,28 @@ add the resolved prompt photons described in
 The muons of ``mu mu`` decay with the effective polarization their chiral
 couplings give them, and the muon of :math:`\pi \to \mu\nu` fully polarized,
 so the e⁺ and neutrino spectra carry the spin's angular correlation. The
-three-pion final states are produced at the common pion mass of the
-leading-order action; a charged pion then decays with its physical mass at
+chiral three-pion states are produced at the common pion mass of the
+leading-order action. A charged pion then decays with its physical mass at
 its production Lorentz factor. Photons come from the unpolarized radiative
 muon and pion kernels and from the :math:`\pi^0 \to \gamma\gamma` box. The
-:math:`\pi^0` Dalitz pairs are not included, so ``pi0 pi0 pi0`` has no e±
-yield, and ``"tau tau"`` yields raise ``ValueError`` while that state is
-open.
+neutral-pion yield includes only the two-photon decay of each pion.
+
+``rest_frame_lines`` and ``gamma_ray_lines`` give one primary photon per
+annihilation into a pseudoscalar-photon state, with energy
+:math:`(s-m_P^2)/(2\sqrt{s})`. Continuum, resolved-photon and cascade
+calculations currently require a supported decay kernel for every
+contributing final state. They raise ``ValueError`` for the tau pair, the
+charged pion or either kaon pair, the pseudoscalar-photon states, and
+both charge modes of :math:`\eta\pi\pi`. The charged three-pion yield
+uses the chiral axial current. A contribution from the vector current or
+the resonance axial current also raises.
 
 Polarized cascades
 ------------------
 
 ``mediator_decay_yields`` and ``mediator_decay_counts`` return the same
 products in the lab for one mediator of lab energy ``mediator_energy``,
-above its mass, per decay into each open final state. The mediator's spin
+above its mass, per decay into each supported open final state. The mediator's spin
 state is a 3×3 helicity ``density`` in the basis (+1, 0, −1) along its
 flight direction, Hermitian, positive semidefinite and of unit trace;
 ``numpy.eye(3) / 3`` is unpolarized, and a pair produced at threshold is
@@ -103,10 +132,10 @@ of its decay.
 
 The fermion pairs take their analyzing powers and spins from the tree-level
 helicity amplitudes, and each muon decays with its lab helicity, which the
-boost mixes with its spin in the decay plane. ``pi pi pi0`` comes from the
-transverse leading-order current alone, which aligns the :math:`\pi^0` with
-the mediator's polarization and the charged pions through their angle to
-it. ``mediator_pair_yields`` and ``mediator_pair_counts`` give the inclusive
+boost mixes with its spin in the decay plane. For the chiral charged
+three-pion cascade, the transverse axial current aligns the
+:math:`\pi^0` with the mediator's polarization and the charged pions
+through their angle to it. ``mediator_pair_yields`` and ``mediator_pair_counts`` give the inclusive
 yield :math:`2\sum_f B_f K_f` of a mediator pair sharing one density, with
 the branching fractions of ``partial_widths``; the probability that both
 mediators decay into :math:`f` is :math:`B_f^2`, which is not that yield.
@@ -120,8 +149,8 @@ Resolved photons
 photons at :math:`O(\alpha)` per Born annihilation or decay into each open
 final state, above an infrared ``cut`` in MeV on the photon energy in the
 centre-of-mass or mediator rest frame. They add to the photons of the yields
-above, which hold no prompt radiation, and are zero for the states without
-charged particles.
+above, which hold no prompt radiation. The supported neutral final states
+have zero resolved emission.
 
 ``pi pi pi0`` is exact at tree level within the leading-order current: in
 sigma-model coordinates the photon couples only to the external charged
@@ -132,7 +161,7 @@ alike. A photon from a moving mediator keeps its
 Altarelli-Parisi leading-log spectrum of each lepton, an approximation that
 needs :math:`\sqrt{s} \gg 2m` and whose photons follow their leptons' angular
 density. Each final state takes exactly
-one of the two, so nothing is counted twice. The virtual corrections that
+one of the two contributions where applicable. The virtual corrections that
 cancel the logarithm of the cut, and the :math:`O(\alpha)` recoil and virtual
 corrections to the decay yields, are not included. With the physical pion
 masses of the mediator note, the exact emission reproduces its restricted LO
@@ -150,7 +179,9 @@ continuum. In the centre-of-mass frame the resolved density at a photon energy
 does not depend on a cut below that energy, so these spectra need no cut, and
 ``total_spectrum``, ``total_conv_spectrum_fn``, ``binned_limit``,
 ``unbinned_limit``, ``f_eff`` and ``cmb_limit`` use them as they use any
-``TheoryAnn`` model's. The ``e e`` photons are those of
+``TheoryAnn`` model's. A positive branching fraction into a channel
+without its continuum or resolved-photon calculation also prevents these
+limits from evaluating. The ``e e`` photons are those of
 ``SingleChannelAnn("e e")``.
 
 ``mediator_pair_f_eff`` is the CMB deposition efficiency of annihilation into

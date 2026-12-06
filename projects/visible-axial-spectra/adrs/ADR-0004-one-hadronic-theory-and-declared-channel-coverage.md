@@ -9,46 +9,50 @@
 `AxialVectorMediator` (Task 5) takes a hadronic theory selector: `chpt`, U(3)
 LO ChPT with the WZW action, or `rcht`, HLS with an `a1` nonet. The two
 describe the same final states with different dynamics, so a sum over them
-double counts. Only `chpt` has providers when the model ships, and each
-provider covers a declared range: three pions to 600 MeV, `gamma gamma` to
-1600 MeV. Some final states the note lists (`sec:ax-match`) have no provider
-at all, such as `eta pi pi` (Task 11) and the mediator pair `Z' Z'`
-(Task 14). A total that silently drops an open channel is a fabricated zero,
-which the plan's Task 5 gate forbids. ADR-0001 also requires the LO
-three-pion provider to reject a source with octet or singlet directions,
+double counts. Task 5 implemented `chpt`. Task 11 adds the resonance
+provider and the remaining declared single-mediator hadronic rates.
+Task 14 supplies the mediator-pair rate separately. The Task 5 gate
+requires every open channel to contribute to a total. ADR-0001 defines
+the pure isovector contract for the LO three-pion provider,
 while the hypercharge-aligned benchmark has both.
 
 ## Decision
 
 - **One theory per instance.** The selector is a required keyword fixed at
-  construction. A declared theory without providers, `rcht` today, raises
-  `NotImplementedError`; an unknown name raises `ValueError`. Rates are
-  never summed across theories.
+  construction. The model accepts `chpt` and `rcht`. An unknown name raises
+  `ValueError`. All densities use the selected theory.
 - **Channels read the directions symmetry lets them see.** In the isospin
   limit G parity keeps the octet and singlet directions out of three pions,
-  so the model passes the providers the T3 component of the card,
-  `AxialCurrent.from_generator_coefficients(c3, 0, 0)`, with the card's
-  scheme and scale. The provider's own rule is unchanged. A channel whose
-  coupling vanishes by symmetry is an exact zero at every energy, so it is
-  not range-checked.
+  so the chiral provider receives the T3 component of the card with its
+  scheme and scale. The resonance amplitude reads the same isovector
+  combination of the flavor couplings. A source that vanishes by
+  symmetry contributes exactly zero throughout the energy domain.
 - **A channel with no density is an exact zero.** A final state whose
   couplings make its rate identically zero, such as a lepton with zero
   couplings, returns zero without a range check and is omitted from
   `annihilation_thresholds`, so it cannot close the generic thermal window.
-  `g g` (Landau-Yang) and the LO `pi0 pi0 pi0` (pion pole only) have no
-  transverse density, so they vanish whenever `gaxx = 0`, and the meson
-  poles are then not listed among `annihilation_resonances` either.
+  `g g` (Landau-Yang), `pi0 pi0 pi0` and `eta pi0 pi0` are purely
+  longitudinal, so their annihilation rates and associated resonance
+  metadata require an axial dark-matter coupling.
 - **A rate past its provider's range raises.** Each channel rate raises
-  where its provider has no declared support, and so does a width that
-  needs one; the `width` override then supplies the total. A rate at an
+  where an active source has no declared support. ChPT vector point
+  currents warn above 600 MeV within the hard channel ceilings. A partial
+  width needs every active transverse source. An explicit `width` supplies
+  the propagator width when a transverse contribution is unmodeled. A rate at an
   exact pole of zero width, where it is infinite, raises `ValueError`
   rather than returning `inf` or NaN.
-- **Totals refuse open channels without a rate.** `annihilation_cross_sections`
-  and `annihilation_sigma_v` raise while an unmodeled final state is open at a
-  physical energy, `e_cm >= 2 mx`: `v v` above `2 M`, and `eta pi0 pi0` and
-  `eta pi pi` for a card with octet or singlet directions. `partial_widths`
-  does the same for the decays. Per-channel functions stay available, since
-  each one is still exact.
+- **Totals require every active contribution.** `annihilation_cross_sections`
+  and `annihilation_sigma_v` raise when a missing contribution opens at a
+  physical energy, `e_cm >= 2 mx`. Task 14 supplies `v v` above `2 M`.
+  An active isoscalar axial source also needs the transverse eta-pion
+  contributions. The individual eta-pion functions give the declared
+  pole and box components. RChT gives the omega and axial charged
+  three-pion currents. A strange vector source needs the physical phi
+  contribution above the charged three-pion threshold. Computed decay
+  widths and cascade weights also require these open transverse currents.
+  Decay and limit adapters require a corresponding yield kernel for
+  every channel with a positive contribution. Photon-line queries also
+  support the primary photon of each radiative meson channel.
 - **The mixing guard binds the axial dark-matter coupling.** With
   `gaxx != 0`, a point where `AxialMesonPoles.mixing_expansion` exceeds
   `MIXING_GUARD` is rejected for every rate, lepton channels included,
@@ -63,11 +67,10 @@ while the hypercharge-aligned benchmark has both.
   rather than by changing a number that was already returned.
 - **Negative:** Until Task 14, a model with `M < m_chi` has no total
   annihilation rate at any energy, so the thermal average and the limit
-  adapters raise for it. Above 600 MeV an isovector card has no three-pion
-  rate, and a mediator there needs an explicit width. A thermal average
-  whose window passes a channel's declared range raises, so a card with a
-  nonzero isovector coupling cannot be averaged past 600 MeV. Channels
-  with no density do not count toward that window.
-- **Mitigation:** The error names the missing final state. Tasks 11 and 14
-  remove their entries from `AxialVectorMediator._unmodeled_thresholds` when
-  they land, and Task 13's domain table owns the declared ranges.
+  adapters raise for it. The `chpt` axial three-pion rate is limited
+  to 600 MeV, and an isovector mediator above that range may need an
+  explicit width. A thermal average whose window crosses an active
+  source's declared range raises.
+- **Mitigation:** The error names the missing final state. Task 13's
+  domain table owns the declared ranges. Task 14 supplies the
+  mediator-pair rate.
