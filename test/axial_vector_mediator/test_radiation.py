@@ -311,7 +311,7 @@ def test_open_tau_pair_is_refused() -> None:
     no_quarks = AxialCurrent(
         0.0, 0.0, 0.0, qcd_scheme="MSbar", scale_mev=2000.0, provenance="test"
     )
-    # A heavy mediator keeps the unmodeled "v v" closed.
+    # A heavy mediator keeps the "v v" closed.
     rest = _model(mx=REST_MX, mv=5000.0, quarks=no_quarks, leptons=taus)
     with pytest.raises(ValueError, match="tau tau"):
         rest.rest_frame_resolved_photons(10.0, 3600.0, cut=1.0)

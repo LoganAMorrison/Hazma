@@ -77,7 +77,7 @@ def test_declarations_are_complete_immutable_and_distinguish_yield_stages(
     declarations = domain_declarations(theory)
     assert {d.channel for d in declarations} == set(
         model().list_annihilation_final_states()
-    ) | {"v v"}
+    )
     assert len({(d.channel, d.source) for d in declarations}) == len(declarations)
     assert all(d.theory == theory for d in declarations)
     with pytest.raises(FrozenInstanceError):
@@ -91,13 +91,17 @@ def test_declarations_are_complete_immutable_and_distinguish_yield_stages(
     assert rows["eta pi pi", "axial"].qualitative
     assert rows["eta pi0 pi0", "axial"].qualitative
     assert rows["pi0 g", "vector"].primary_lines
-    assert not rows["pi0 g", "vector"].continuum
+    assert rows["pi0 g", "vector"].continuum
+    assert rows["pi0 g", "vector"].resolved_photons
     assert not rows["pi0 g", "vector"].cascade
     assert rows["g g", "triangle"].continuum
     assert rows["g g", "triangle"].primary_lines
     assert not rows["g g", "triangle"].transverse
     assert not rows["tau tau", "fermion"].continuum
-    assert not rows["v v", "dark"].rate
+    assert rows["v v", "dark"].rate
+    assert rows["v v", "dark"].continuum
+    assert not rows["v v", "dark"].transverse
+    assert rows["v v", "dark"].resolved_photons
     assert rows["pi0 pi0 pi0", "axial"].continuum
     assert not rows["pi0 pi0 pi0", "axial"].cascade
     assert rows["pi pi pi0", "axial"].continuum == (theory == "chpt")
@@ -230,12 +234,9 @@ def test_decay_invariant_and_width_override_do_not_waive_missing_kernels() -> No
 def test_rest_yield_stages_and_inactive_spectrum_adapter() -> None:
     m = model(gvuu=0.01, gaxx=0.0)
     assert "pi0 g" in m.rest_frame_lines(200.0, product="photon")
-    with pytest.raises(UnsupportedDomainError, match="yields are undefined"):
-        m.rest_frame_yields([10.0], 200.0, product="photon")
-    with pytest.raises(UnsupportedDomainError, match="yields are undefined"):
-        m.rest_frame_counts([1.0, 20.0], 200.0, product="photon")
-    with pytest.raises(UnsupportedDomainError, match="yields are undefined"):
-        m.rest_frame_resolved_photons([10.0], 200.0, cut=1.0)
+    assert m.rest_frame_yields([60.0], 200.0, product="photon")["pi0 g"][0] > 0.0
+    assert m.rest_frame_counts([1.0, 200.0], 200.0, product="photon")["pi0 g"][0] > 1.0
+    assert m.rest_frame_resolved_photons([10.0], 200.0, cut=1.0)["pi0 g"][0] == 0.0
     zero = model(gvxx=0.0, gaxx=0.0)
     assert zero._spectrum_funcs()["pi pi"](10.0, 2000.0) == 0.0
 
@@ -669,15 +670,22 @@ def test_public_yields_refuse_nonzero_modeled_plus_missing_source(path: str) -> 
 def test_public_yields_do_not_add_unmodeled_pair_condition(path: str) -> None:
     m = model(gaxx=0.0)
     q = 5000.0
-    assert "v v" not in m.list_annihilation_final_states()
-    assert m._unmodeled_thresholds() == {"v v": 2.0 * m.mv}
-    value = _public_yield(m, "e e", path, q)
-    if isinstance(value, dict):
-        assert value == {}
+    # Pair production is modeled, independently of the threshold-density
+    # approximation needed by its continuum and resolved-photon yields.
+    assert "v v" in m.list_annihilation_final_states()
+    assert m._unmodeled_thresholds() == {}
+    assert m.annihilation_sigma_v(q)["v v"] > 0.0
+    if path in ("yields", "counts", "resolved", "resolved_counts"):
+        with pytest.raises(UnsupportedDomainError, match="threshold density"):
+            _public_yield(m, "e e", path, q)
     else:
-        np.testing.assert_array_equal(value, np.zeros(2))
-    with pytest.raises(UnsupportedDomainError, match="v v"):
-        m.annihilation_sigma_v(q)
+        # A different channel's callable and the primary-line dictionary
+        # do not require a conditional pair continuum.
+        value = _public_yield(m, "e e", path, q)
+        if isinstance(value, dict):
+            assert value == {}
+        else:
+            np.testing.assert_array_equal(value, np.zeros(2))
 
 
 @pytest.mark.parametrize("factory", ["spectrum_funcs", "positron_spectrum_funcs"])

@@ -105,7 +105,8 @@ def domain_declarations(theory: str) -> tuple[DomainDeclaration, ...]:
     tuple of DomainDeclaration
         Source records with thresholds and inclusive ceilings in MeV.
         Missing rate providers and missing decay kernels are separate
-        declarations, including the unavailable mediator-pair rate.
+        declarations. Mediator-pair yields additionally need the model's
+        threshold-density guard and supported mediator decays.
 
     Raises
     ------

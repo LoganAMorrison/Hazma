@@ -147,7 +147,9 @@ pub const DOMAINS: &[Domain] = &[
         quality: "theory",
         rate: true,
         transverse: true,
-        yields: PRIMARY_LINES,
+        // C forbids vector-current π⁰γγ prompt emission. The continuum
+        // includes π⁰ → γγ only, with the Dalitz mode explicitly omitted.
+        yields: CONTINUUM | PRIMARY_LINES | RESOLVED_PHOTONS,
     },
     Domain {
         theory: "both",
@@ -301,9 +303,9 @@ pub const DOMAINS: &[Domain] = &[
         ceiling: None,
         chpt_warning_above: None,
         quality: "simplified_model",
-        rate: false,
+        rate: true,
         transverse: false,
-        yields: 0,
+        yields: CONTINUUM | PRIMARY_LINES | RESOLVED_PHOTONS,
     },
     Domain {
         theory: "both",

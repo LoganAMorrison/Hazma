@@ -87,6 +87,7 @@ pub mod axial_channels;
 pub mod axial_domains;
 pub mod axial_hadronic_three_body;
 
+pub mod axial_pairs;
 pub mod axial_poles;
 pub mod axial_radiation;
 pub mod axial_rates;

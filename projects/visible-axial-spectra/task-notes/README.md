@@ -21,7 +21,7 @@
 | 11 | Remaining hadronic channels | 5 | Complete | `task-11-remaining-hadronic-channels.md` |
 | 12 | UV model cards | 3, 11 for model handoff | Complete | `task-12-uv-model-cards.md` |
 | 13 | Validity and domain guards | 5, 11 | Complete | `task-13-validity-and-domain-guards.md` |
-| 14 | Mediator pair channels | 5, 12 | Not started | — |
+| 14 | Mediator pair channels | 5, 12, 13 | Complete | `task-14-mediator-pairs.md` |
 | 15 | Invisible meson decays | 4, 5 | Not started | — |
 | 16 | Benchmarks, documentation and closing | 6-9, 11-15 | Not started | — |
 
@@ -74,6 +74,13 @@
   annihilation and the on-shell mediator mass for decays. Missing source
   contributions and unavailable yield kernels remain explicit hard errors.
 
+- Task 14 adds exact simplified t/u pair rates and the guarded production
+  density, with an on-shell secluded CMB contribution of 1.287792% of Planck.
+  The direct `pi0 g` continuum reuses the neutral-pion box, retaining its
+  primary line and the existing Dalitz omission. Normal pair photon spectra
+  include supported prompt decay radiation; named-completion scalar exchange
+  remains unavailable. The dedicated pair CMB fold stays no-prompt.
+
 ## Numerical impact so far
 
 The first cluster adds public primitives, Task 5 adds the
@@ -82,7 +89,7 @@ polarized cascades, Task 8 adds its resolved photons, and Task 9 adds its
 observation adapters; none of them changes an existing function. The recorded
 existing-output grid contains 164 values and is bit-identical after
 integration, including after the Task 3 Rust port and after Tasks 5, 6, 7, 8,
-9, 11, 12 and 13 (`check_public_impact.py`: maximum absolute difference 0.0).
+9, 11, 12, 13 and 14 (`check_public_impact.py`: maximum absolute difference 0.0).
 Reproduce
 it with
 `.venv/bin/python
@@ -136,6 +143,20 @@ axial, UV-card and domain suite passed 403 focused tests. The commands and
 invariant-mass, threshold and support contracts are recorded in
 `task-13-validity-and-domain-guards.md`.
 
+Task 14's full preflight on the reviewed Task 13 public-yield-guard base passed
+with `3341 passed, 16 skipped, 12 warnings, 127 subtests passed in 96.05s (0:01:36)`.
+The focused axial suite passed 424 tests; the 164-sample released-output
+audit was bit-identical. Exact commands, benchmark values and remaining
+support limits are in `task-14-mediator-pairs.md`.
+
+PR #140 round 1 adds supported boosted prompt decay photons to normal pair
+spectra/limits while preserving the dedicated no-prompt CMB comparison.
+The generic secluded `f_eff` is about 1.90789e-5. The response-focused suite
+passed 433 tests. The final response gate passed with `3350 passed, 16 skipped,
+16 warnings, 127 subtests passed in 95.79s (0:01:35)`, with unchanged source
+hashes across the run. The full-gate count above records the earlier
+implementation head; the 164-sample released-output audit stays bit-identical.
+
 ## Open questions
 
 Later tasks must reconcile external photon source prescriptions and identify
@@ -153,17 +174,27 @@ identities can leave a residual and strict mode rejects those supplied
 values. Named cards preserve their analytic charge basis. Do not introduce
 a tolerance into zero certification.
 
-Task 13 consolidates validity and domain guards in the Rust declarations.
-Task 14 must update the `v v` declaration when its provider arrives. Task 16
-can generate its support matrix from `domain_declarations`, keeping rates,
-primary lines, continuum, resolved photons and cascades separate.
+Task 15 is next: use `AxialMesonPoles.invisible_widths` as the residue input,
+with the axial embedding and the Task 13 source-domain guards. Read
+`task-4-coherent-longitudinal-poles.md` and the Task 15 plan before adding
+public invisible-meson branching fractions.
+
+Task 14 is complete. The `v v` declaration has rate support and the actual
+`2 mv` threshold. Its exact t/u rate and guarded model-produced density feed
+the pair spectra and `mediator_pair_f_eff` fold. Explicit conditional densities
+remain supported. Read `task-14-mediator-pairs.md` for the production-density
+guard and the completed `UVModelCard.secluded_lmu_ltau` benchmark; Task 12's
+note records the other card inputs.
+
+Task 16 can generate its support matrix from `domain_declarations`, keeping
+rates, primary lines, continuum, resolved photons and cascades separate.
+The table's pair-continuum capability also requires the documented density
+guard and supported mediator decays. Preserve the explicit omissions:
+named-completion scalar exchange, neutral-pion Dalitz e± and polarized
+`pi0 g` mediator cascades. Pair real-emission photons retain the existing
+collinear approximation without virtual/recoil corrections. The on-shell pair CMB
+benchmark does not include the research note's off-shell `VVee` bound.
 Task 10 is optional and moves to follow-on work at closeout.
-Task 14 can build the secluded benchmark with
-`UVModelCard.secluded_lmu_ltau`. See `task-12-uv-model-cards.md` for the
-three benchmark inputs.
-Task 14 can route `"v v"` through
-`mediator_pair_f_eff`'s fold once it supplies the pair's density and sigma v,
-and the pair efficiency holds no prompt radiation.
 
 The public contract of the cascades is the "Polarized cascades" section of
 `docs/source/axial_vector_mediator.rst`. A new channel needs an `Analyzer`
@@ -173,17 +204,16 @@ in `polarized_cascade::Cascade`, and an applicable
 are slow because radiative charged-pion photons are integrated over each
 bin inside the fold:
 about 20 ms per bin for 500 bins of 1.8 MeV and about 150 ms per bin for wide
-bins, with timings that vary with machine load. Task 14 should pass its
-threshold helicity fractions as `numpy.diag([F₊, F₀, F₋])`.
+bins, with timings that vary with machine load. The model's threshold density
+is `numpy.diag([F₊, F₀, F₋])`; explicit conditional densities remain supported.
 
 Earlier handoffs still apply. `polarized_muon.rs` takes the effective
 polarization `P`: the μ⁻ helicity, which is minus the μ⁺ helicity, pinned by
 `spinor_oracle.fermion_polarization`. Two follow-ups sit under
 `docs/followups/todo/`: `axial-mediator-pi0-dalitz-positrons.md` and
-`axial-mediator-polarized-radiative-muon-photons.md`. Task 14 replaces the
-unavailable mediator-pair declaration in
-`axial_domains::DOMAINS` and adds `v v` to
-`list_annihilation_final_states`. The
+`axial-mediator-polarized-radiative-muon-photons.md`. The mediator-pair
+declaration in `axial_domains::DOMAINS` has rate support;
+`list_annihilation_final_states` includes `v v`. The
 `hazma._core.axial_vector_mediator` submodule is exempt from the parity
 corpus through
 `test/parity/cases.py::_CORE_NEW_PHYSICS_MODULES`. Task 15 can take

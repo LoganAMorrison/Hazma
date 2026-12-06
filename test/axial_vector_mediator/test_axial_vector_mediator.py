@@ -207,7 +207,9 @@ def test_thresholds_and_resonances() -> None:
         "g g",
         "eta pi pi",
         "eta pi0 pi0",
+        "v v",
     }
+    assert thresholds["v v"] == 2.0 * model.mv
     assert thresholds["mu mu"] == 2 * parameters.muon_mass
     assert thresholds["pi0 pi0 pi0"] == 3 * parameters.neutral_pion_mass
     resonances = model.annihilation_resonances()
@@ -282,14 +284,17 @@ def test_width_past_the_three_pion_support_needs_an_override() -> None:
     assert _model(mv=700.0, quarks=ZERO).partial_widths()["pi pi pi0"] == 0.0
 
 
-def test_totals_refuse_an_open_mediator_pair() -> None:
+def test_totals_include_an_open_mediator_pair() -> None:
     model = _model(mx=150.0, mv=200.0, quarks=ZERO)
-    with pytest.raises(ValueError, match="v v"):
-        model.annihilation_cross_sections(450.0)
-    with pytest.raises(ValueError, match="v v"):
-        model.annihilation_sigma_v(np.array([350.0, 450.0]))
-    assert model.annihilation_cross_section_funcs()["e e"](450.0) > 0.0
-    assert model.annihilation_sigma_v(350.0)["total"] > 0.0
+    energies = np.array([350.0, 450.0])
+    rates = model.annihilation_sigma_v(energies)
+    assert rates["v v"][0] == 0.0
+    assert rates["v v"][1] > 0.0
+    assert np.array_equal(
+        rates["total"], sum(v for k, v in rates.items() if k != "total")
+    )
+    assert model.annihilation_cross_sections(450.0)["v v"] > 0.0
+    assert "v v" not in model.partial_widths()
 
 
 @pytest.mark.parametrize("theory", ["chpt", "rcht"])
@@ -513,7 +518,7 @@ def test_tau_yields_are_refused() -> None:
         gnumu=0.0,
         gnutau=0.0,
     )
-    # A heavy mediator keeps the unmodeled "v v" closed.
+    # A heavy mediator keeps the "v v" closed.
     model = _model(mv=5000.0, quarks=ZERO, leptons=taus_only)
     with pytest.raises(ValueError, match="tau decay"):
         model.rest_frame_yields(10.0, 3600.0, product="positron")
@@ -561,7 +566,7 @@ ELECTRONS_ONLY = LeptonCouplings(
 
 def test_vanishing_channels_neither_open_nor_range_check() -> None:
     model = _model(mx=900.0, mv=5000.0, gaxx=0.0, quarks=ZERO, leptons=ELECTRONS_ONLY)
-    assert set(model.annihilation_thresholds()) == {"e e"}
+    assert set(model.annihilation_thresholds()) == {"e e", "v v"}
     rates = model.annihilation_sigma_v(1850.0)
     assert rates["g g"] == 0.0
     assert rates["pi pi pi0"] == 0.0
@@ -624,14 +629,13 @@ def test_longitudinal_channels_vanish_without_axial_dark_matter() -> None:
 
 
 def test_meson_poles_leave_the_resonances_with_the_gamma_gamma_rate() -> None:
-    # With gaxx = 0 the "g g" rate vanishes, so its pi0, eta and eta' poles
-    # are not resonances and cannot carry the thermal window to the eta'
-    # pole, past the three-pion range. The average then departs from the
-    # e e s-wave value by O(1/x): 1.2e-4 measured at x = 1e4, hence 5e-4.
+    # gaxx=0 removes the meson poles, but the real v v threshold still
+    # extends the full thermal window beyond this model's hadronic ceiling.
     model = _model(gaxx=0.0, quarks=HYPERCHARGE, leptons=ELECTRONS_ONLY)
     assert model.annihilation_resonances() == [(500.0, model.width_v)]
-    threshold = model.annihilation_sigma_v_funcs()["e e"](300.0)
-    assert thermal_cross_section(1e4, model) == pytest.approx(threshold, rel=5e-4)
+    assert model.annihilation_thresholds()["v v"] == 2.0 * model.mv
+    with pytest.raises(ValueError, match="declared only up to 600"):
+        thermal_cross_section(1e4, model)
 
 
 def test_chpt_vector_pion_widths_and_rate_match_legacy_vector_model() -> None:
