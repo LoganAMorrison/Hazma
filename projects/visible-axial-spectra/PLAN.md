@@ -379,10 +379,10 @@ part of the API.
 channel table; `UnsupportedDomainError` above the declared range and an
 `indicative` or `qualitative` flag where the note says so; direct-annihilation
 (q = sqrt(s)) versus cascade (q = M_Z') domain flags; the mixing guard of Task
-3; a perturbativity warning for user couplings.
+4; a perturbativity warning for user couplings.
 
 **Deliverable / gate:** One test per guard and flag; the support matrix of Task
-15 is generated from these declarations.
+16 is generated from these declarations.
 
 ### Task 14 Mediator pair channels
 

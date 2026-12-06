@@ -84,6 +84,7 @@
 //! spectra; it is pinned by closed-form box and line folds.
 
 pub mod axial_channels;
+pub mod axial_domains;
 pub mod axial_hadronic_three_body;
 
 pub mod axial_poles;

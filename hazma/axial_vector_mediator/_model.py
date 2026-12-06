@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Callable
+from dataclasses import fields
 from functools import partial
 
 import numpy as np
@@ -23,10 +24,12 @@ from hazma.form_factors.axial import (
 )
 from hazma.form_factors.axial._sources import _finite_real
 from hazma.form_factors.axial._three_pi import _real_array
+from hazma.hazma_errors import PerturbativityWarning, UnsupportedDomainError
 from hazma.theory import TheoryAnn
 from hazma.utils import RealOrRealArray  # noqa: TC001 - annotations resolve at runtime
 
 from ._couplings import LeptonCouplings
+from ._domains import DomainFlags, domain_declarations
 
 _FERMION_PAIRS = ("e e", "mu mu", "tau tau", "ve ve", "vm vm", "vt vt")
 _THREE_PIONS = ("pi pi pi0", "pi0 pi0 pi0")
@@ -37,25 +40,14 @@ _RADIATIVE_MASSES = {
     "etap g": parameters.eta_prime_mass,
 }
 _HADRONIC_THRESHOLDS = {
-    "pi pi": 2.0 * parameters.charged_pion_mass,
-    "k k": 2.0 * parameters.charged_kaon_mass,
-    "k0 k0": 2.0 * parameters.neutral_kaon_mass,
-    **_RADIATIVE_MASSES,
-    "eta pi pi": parameters.eta_mass + 2.0 * parameters.charged_pion_mass,
-    "eta pi0 pi0": parameters.eta_mass + 2.0 * parameters.neutral_pion_mass,
+    d.channel: d.threshold_mev
+    for d in domain_declarations("chpt")
+    if d.channel
+    in ("pi pi", "k k", "k0 k0", "pi0 g", "eta g", "etap g", "eta pi pi", "eta pi0 pi0")
 }
-_HADRONIC_VECTOR_CEILINGS = {
-    "pi pi": 1000.0,
-    "k k": 1600.0,
-    "k0 k0": 1600.0,
-    "pi0 g": 1100.0,
-    "eta g": 1100.0,
-    "etap g": 1100.0,
-    "pi pi pi0": 1100.0,
-    "eta pi pi": 1600.0,
-}
-_RESONANCE_AXIAL_CEILING = 1600.0
-_CHPT_VECTOR_EXTRAPOLATION_MEV = 600.0
+_VECTOR_CHANNELS = frozenset(
+    d.channel for d in domain_declarations("chpt") if d.source == "vector"
+)
 _RCHT_CHARGED_THREE_PION_THRESHOLD = (
     2.0 * parameters.charged_pion_mass + parameters.neutral_pion_mass
 )
@@ -303,6 +295,7 @@ class AxialVectorMediator(TheoryAnn):
         }
         self._gamma_gamma = AxialFormFactorGammaGamma()
         self._update_width()
+        self._warn_perturbativity()
 
     def __repr__(self) -> str:
         return (
@@ -371,6 +364,7 @@ class AxialVectorMediator(TheoryAnn):
         except ValueError:
             setattr(self, attribute, previous)
             raise
+        self._warn_perturbativity()
 
     def _update_width(self) -> None:
         if self._width_override is None:
@@ -402,17 +396,164 @@ class AxialVectorMediator(TheoryAnn):
             provenance=f"isovector component of: {self._quarks.provenance}",
         )
 
-    @staticmethod
-    def _check_support(final_state: str, q: np.ndarray, q_max: float) -> None:
-        if np.any(q > q_max):
-            raise ValueError(
-                f"The {final_state} rate is declared only up to {q_max} MeV."
+    def _warn_perturbativity(self) -> None:
+        couplings = {
+            name: getattr(self, name)
+            for name in ("gvxx", "gaxx", "gacc", "gvuu", "gvdd", "gvss")
+        }
+        couplings.update(
+            {name: getattr(self._quarks, name) for name in ("gau", "gad", "gas")}
+        )
+        couplings.update(
+            {f.name: getattr(self._leptons, f.name) for f in fields(self._leptons)}
+        )
+        large = [
+            name
+            for name, value in couplings.items()
+            if abs(value) > np.sqrt(4.0 * np.pi)
+        ]
+        if large:
+            warnings.warn(
+                "Couplings exceed sqrt(4 pi), outside the perturbative estimate: "
+                + ", ".join(large),
+                PerturbativityWarning,
+                stacklevel=3,
             )
+
+    def _check_support(self, final_state: str, q: np.ndarray, source: str) -> None:
+        declaration = next(
+            d
+            for d in domain_declarations(self._theory)
+            if d.channel == final_state and d.source == source
+        )
+        if declaration.ceiling_mev is not None and np.any(q > declaration.ceiling_mev):
+            raise UnsupportedDomainError(
+                f"The {final_state} rate is declared only up to {declaration.ceiling_mev:g} MeV "
+                f"for the {self._theory} {source} source."
+            )
+        if declaration.warning_above_mev is not None and np.any(
+            (q > declaration.warning_above_mev) & (q > declaration.threshold_mev)
+        ):
+            warnings.warn(
+                f"The {final_state} ChPT vector point-current result above "
+                f"{declaration.warning_above_mev:g} MeV is a qualitative "
+                "extrapolation. Use theory='rcht' to include resonances.",
+                UserWarning,
+                stacklevel=3,
+            )
+
+    def _source_active(  # noqa: PLR0911 - distinct source symmetry and dark-current gates
+        self, channel: str, source: str, *, decay: bool
+    ) -> bool:
+        if source == "vector_strange":
+            return (
+                self._theory == "rcht"
+                and self._gvss != 0.0
+                and (decay or self._gvxx != 0.0 or self._gaxx != 0.0)
+            )
+        if source == "axial_transverse":
+            _, c8, c0 = self._quarks.generator_coefficients
+            return (decay or self._gvxx != 0.0 or self._gaxx != 0.0) and (
+                c8 != 0.0 or c0 != 0.0
+            )
+        if source == "dark":
+            return not decay and (self._gvxx != 0.0 or self._gaxx != 0.0)
+        if not decay and self._rate_vanishes(channel):
+            return False
+        if source == "fermion":
+            return any(self._fermion_pair(channel)[1:])
+        if source == "vector":
+            return self._hadronic_vector_active(channel)
+        if source == "axial":
+            return self._hadronic_axial_active(channel) and (
+                channel == "pi pi pi0" or (not decay and self._gaxx != 0.0)
+            )
+        return not decay and not self._rate_vanishes(channel)
+
+    def domain_flags(
+        self, e_cm: RealOrRealArray | None = None, *, stage: str = "annihilation"
+    ) -> dict[str, tuple[DomainFlags, ...]]:
+        """Return source activity, range, mixing and rate support flags.
+
+        Parameters
+        ----------
+        e_cm : float or array-like, optional
+            Nonnegative invariant energy sqrt(s) in MeV for annihilation.
+            Required for annihilation and forbidden for decay.
+        stage : {"annihilation", "decay"}
+            Decay uses this model's mediator mass in MeV, independent of
+            its lab energy, and tests transverse sources alone.
+
+        Returns
+        -------
+        dict of str to tuple of DomainFlags
+            Each channel's source flags. Arrays retain ``e_cm``'s shape;
+            decay flags are scalar. Declarations also expose kernel support.
+        """
+        if stage not in ("annihilation", "decay"):
+            raise ValueError("stage must be 'annihilation' or 'decay'.")
+        decay = stage == "decay"
+        if decay:
+            if e_cm is not None:
+                raise ValueError("Decay domain flags use mv; e_cm must be omitted.")
+            q = np.asarray(self._mv)
+        else:
+            if e_cm is None:
+                raise ValueError("Annihilation domain flags require e_cm in MeV.")
+            q = _real_array(e_cm, "e_cm")
+            if np.any(q < 0.0):
+                raise ValueError("e_cm must be nonnegative.")
+        mixing = np.ones(q.shape, dtype=bool)
+        if not decay and self._gaxx != 0.0:
+            # q=0 has no physical annihilation phase space for positive mx.
+            physical = q >= 2.0 * self._mx
+            if np.any(physical):
+                epsilon = self._gamma_gamma.poles.mixing_expansion(
+                    np.ascontiguousarray(q[physical]),
+                    self._quarks,
+                    mediator_mass=self._mv,
+                )
+                mixing[physical] = np.max(epsilon, axis=0) <= MIXING_GUARD
+        result = {}
+        for declaration in domain_declarations(self._theory):
+            channel, source = declaration.channel, declaration.source
+            active = self._source_active(channel, source, decay=decay)
+            if decay and not declaration.transverse:
+                active = False
+            threshold = (
+                2.0 * self._mv if source == "dark" else declaration.threshold_mev
+            )
+            open_ = q > threshold
+            if not decay:
+                open_ = open_ & (q >= 2.0 * self._mx)
+            within = (
+                np.ones(q.shape, dtype=bool)
+                if declaration.ceiling_mev is None
+                else q <= declaration.ceiling_mev
+            )
+            supported = ~(active & open_) | (declaration.rate & within & mixing)
+            flag = DomainFlags(
+                declaration,
+                active,
+                _scalar_or_array(np.asarray(open_)),
+                _scalar_or_array(np.asarray(within)),
+                _scalar_or_array(mixing.copy()),
+                _scalar_or_array(np.asarray(supported)),
+                (
+                    _scalar_or_array(
+                        np.asarray(active & open_ & (q > declaration.warning_above_mev))
+                    )
+                    if declaration.warning_above_mev is not None
+                    else _scalar_or_array(np.zeros(q.shape, dtype=bool))
+                ),
+            )
+            result[channel] = (*result.get(channel, ()), flag)
+        return result
 
     def _hadronic_vector_active(self, final_state: str) -> bool:
         vector = (self._gvuu, self._gvdd, self._gvss)
         return (
-            final_state in _HADRONIC_VECTOR_CEILINGS
+            final_state in _VECTOR_CHANNELS
             and any(vector)
             and _axial.hadronic_vector_active(
                 final_state,
@@ -440,27 +581,14 @@ class AxialVectorMediator(TheoryAnn):
         lo_pions = final_state in _THREE_PIONS and self._theory == "chpt"
         if axial and lo_pions:
             form_factor = self._three_pion_form_factors[final_state]
-            self._check_support(final_state, q, form_factor.q_max)
+            self._check_support(final_state, q, "axial")
             result = form_factor.spectral_functions(q, self._isovector_quarks())
             transverse += result.transverse
             longitudinal += result.source_longitudinal
         elif axial:
-            self._check_support(final_state, q, _RESONANCE_AXIAL_CEILING)
+            self._check_support(final_state, q, "axial")
         if vector:
-            self._check_support(final_state, q, _HADRONIC_VECTOR_CEILINGS[final_state])
-            opening = _HADRONIC_THRESHOLDS.get(
-                final_state, self._three_pion_form_factors["pi pi pi0"].threshold
-            )
-            if self._theory == "chpt" and np.any(
-                q > max(opening, _CHPT_VECTOR_EXTRAPOLATION_MEV)
-            ):
-                warnings.warn(
-                    f"The {final_state} ChPT vector point-current result above "
-                    f"{_CHPT_VECTOR_EXTRAPOLATION_MEV:g} MeV is a qualitative "
-                    "extrapolation. Use theory='rcht' to include resonances.",
-                    UserWarning,
-                    stacklevel=4,
-                )
+            self._check_support(final_state, q, "vector")
         if vector or (axial and not lo_pions):
             quarks = self._quarks
             kernel_transverse, kernel_longitudinal = _axial.hadronic_densities(
@@ -485,7 +613,7 @@ class AxialVectorMediator(TheoryAnn):
             return _rates.fermion_pair_densities(q, mass, vector, axial, 1.0)
         if final_state != "g g":
             return self._hadronic_densities(final_state, q, decay=decay)
-        self._check_support(final_state, q, self._gamma_gamma.q_max)
+        self._check_support(final_state, q, "triangle")
         result = self._gamma_gamma.spectral_functions(
             q, self._quarks, self._triangles(), invisible=self._invisible_cut()
         )
@@ -531,7 +659,7 @@ class AxialVectorMediator(TheoryAnn):
             q, self._quarks, mediator_mass=self._mv
         )
         if np.any(np.max(epsilon, axis=0) > MIXING_GUARD):
-            raise ValueError(
+            raise UnsupportedDomainError(
                 "The meson mixing parameter exceeds MIXING_GUARD at this energy, "
                 "outside the first-order treatment of the poles."
             )
@@ -547,7 +675,16 @@ class AxialVectorMediator(TheoryAnn):
             raise ValueError("e_cm must be nonnegative.")
         flat = energies.reshape(-1)
         rate = np.zeros_like(flat)
-        open_ = flat >= 2.0 * self._mx
+        thresholds = [
+            d.threshold_mev
+            for d in domain_declarations(self._theory)
+            if d.channel == final_state
+            and d.rate
+            and self._source_active(final_state, d.source, decay=False)
+        ]
+        if not thresholds:
+            return _scalar_or_array(rate.reshape(energies.shape))
+        open_ = (flat >= 2.0 * self._mx) & (flat > min(thresholds))
         if np.any(open_) and not self._rate_vanishes(final_state):
             q = np.ascontiguousarray(flat[open_])
             if self._gaxx != 0.0:
@@ -611,23 +748,13 @@ class AxialVectorMediator(TheoryAnn):
             for fs in self.list_annihilation_final_states()
         }
 
-    def _unmodeled_hadronic_thresholds(self) -> dict[str, float]:
-        """Return thresholds in MeV of the active unmodeled hadronic currents."""
-        thresholds = {
-            fs: _HADRONIC_THRESHOLDS[fs]
-            for fs in _ETA_PION_PAIRS
-            if self._hadronic_axial_active(fs)
-        }
-        if self._theory == "rcht" and self._gvss != 0.0:
-            thresholds["pi pi pi0"] = _RCHT_CHARGED_THREE_PION_THRESHOLD
-        return thresholds
-
     def _unmodeled_thresholds(self) -> dict[str, float]:
-        """Return thresholds in MeV of the unmodeled annihilation contributions."""
-        thresholds = {"v v": 2.0 * self._mv}
-        if self._gvxx != 0.0 or self._gaxx != 0.0:
-            thresholds.update(self._unmodeled_hadronic_thresholds())
-        return thresholds
+        """Return the opening energies in MeV of final states without a rate."""
+        return {
+            d.channel: (2.0 * self._mv if d.source == "dark" else d.threshold_mev)
+            for d in domain_declarations(self._theory)
+            if not d.rate and self._source_active(d.channel, d.source, decay=False)
+        }
 
     def _require_complete_annihilation(self, e_cm: RealOrRealArray) -> None:
         energies = _real_array(e_cm, "e_cm")
@@ -638,7 +765,7 @@ class AxialVectorMediator(TheoryAnn):
             if np.any(physical > threshold)
         ]
         if unmodeled:
-            raise ValueError(
+            raise UnsupportedDomainError(
                 "The total annihilation rate is undefined at this energy: "
                 f"unmodeled contributions are open for {', '.join(unmodeled)}."
             )
@@ -704,17 +831,16 @@ class AxialVectorMediator(TheoryAnn):
         A final state whose rate vanishes identically for these couplings
         never opens and is omitted.
         """
-        thresholds = {fs: 2.0 * self._fermion_pair(fs)[0] for fs in _FERMION_PAIRS}
-        for fs, form_factor in self._three_pion_form_factors.items():
-            thresholds[fs] = form_factor.threshold
-        if self._theory == "rcht":
-            thresholds["pi pi pi0"] = _RCHT_CHARGED_THREE_PION_THRESHOLD
-        thresholds["g g"] = 0.0
-        thresholds.update(_HADRONIC_THRESHOLDS)
+        thresholds = {}
+        for d in domain_declarations(self._theory):
+            if d.rate and self._source_active(d.channel, d.source, decay=False):
+                thresholds[d.channel] = min(
+                    thresholds.get(d.channel, np.inf), d.threshold_mev
+                )
         return {
-            fs: threshold
-            for fs, threshold in thresholds.items()
-            if not self._rate_vanishes(fs)
+            fs: thresholds[fs]
+            for fs in self.list_annihilation_final_states()
+            if fs in thresholds
         }
 
     def _rcht_resonances(self) -> list[tuple[float, float]]:
@@ -728,10 +854,20 @@ class AxialVectorMediator(TheoryAnn):
         axial = (quarks.gau, quarks.gad, quarks.gas)
         block = self._gamma_gamma.poles._block
         poles = set()
-        for fs, vector_ceiling in _HADRONIC_VECTOR_CEILINGS.items():
+        for fs in _VECTOR_CHANNELS:
+            declarations = [
+                d for d in domain_declarations(self._theory) if d.channel == fs
+            ]
+            vector_ceiling = next(
+                d.ceiling_mev for d in declarations if d.source == "vector"
+            )
             opening = _HADRONIC_THRESHOLDS.get(fs, _RCHT_CHARGED_THREE_PION_THRESHOLD)
             axial_only = fs == "pi pi pi0" and not self._hadronic_vector_active(fs)
-            ceiling = _RESONANCE_AXIAL_CEILING if axial_only else vector_ceiling
+            ceiling = (
+                next(d.ceiling_mev for d in declarations if d.source == "axial")
+                if axial_only
+                else vector_ceiling
+            )
             poles.update(
                 (mass, width)
                 for mass, width in _axial.hadronic_resonances(fs, vector, axial, block)
@@ -771,9 +907,10 @@ class AxialVectorMediator(TheoryAnn):
         Raises
         ------
         ValueError
-            If the mediator mass lies outside a channel's declared range
-            or an unmodeled transverse decay contribution is open. A
-            ``width`` override supplies the propagator width in that case.
+            If the mediator mass is past a channel's declared range or an
+            active transverse contribution has no provider. A model in that
+            case needs the ``width`` argument to set its propagator width;
+            the partial-width sum remains unavailable.
         """
         widths = self._visible_widths()
         dm_pair, _ = _rates.fermion_pair_densities(
@@ -786,15 +923,18 @@ class AxialVectorMediator(TheoryAnn):
     def _visible_widths(self) -> dict[str, float]:
         """Return the partial widths in MeV of the decays into Standard Model states."""
         mv = self._mv
-        unmodeled = [
-            fs
-            for fs, threshold in self._unmodeled_hadronic_thresholds().items()
-            if mv > threshold
+        missing = [
+            d.channel
+            for d in domain_declarations(self._theory)
+            if not d.rate
+            and d.transverse
+            and mv > d.threshold_mev
+            and self._source_active(d.channel, d.source, decay=True)
         ]
-        if unmodeled:
-            raise ValueError(
+        if missing:
+            raise UnsupportedDomainError(
                 "The partial widths are undefined: unmodeled hadronic "
-                f"contributions are open for {', '.join(unmodeled)}."
+                f"contributions are open for {', '.join(missing)}."
             )
         q = np.array([mv])
         return {
@@ -839,14 +979,30 @@ class AxialVectorMediator(TheoryAnn):
             if self._sigma_v(fs, e_cm) > 0.0
         ]
 
-    def _require_hadronic_yield(self, final_state: str) -> None:
-        if final_state in _HADRONIC_THRESHOLDS or (
-            final_state == "pi pi pi0"
-            and (self._theory == "rcht" or self._hadronic_vector_active(final_state))
-        ):
-            raise ValueError(
-                f"The {final_state} yields are undefined for this hadronic current."
-            )
+    def _require_hadronic_yield(
+        self,
+        final_state: str,
+        q: float,
+        *,
+        cascade: bool = False,
+        yield_stage: str = "continuum",
+    ) -> None:
+        for d in domain_declarations(self._theory):
+            if (
+                d.channel != final_state
+                or q <= d.threshold_mev
+                or not self._source_active(final_state, d.source, decay=cascade)
+            ):
+                continue
+            if not getattr(d, "cascade" if cascade else yield_stage):
+                detail = (
+                    "tau decay kernels are unavailable"
+                    if final_state == "tau tau"
+                    else "this hadronic current has no decay kernel"
+                )
+                raise UnsupportedDomainError(
+                    f"The {final_state} yields are undefined: {detail}."
+                )
 
     def _continuum(
         self,
@@ -863,14 +1019,11 @@ class AxialVectorMediator(TheoryAnn):
         ``"neutrino"`` and one row for ``"photon"``, with a column per
         energy in ``points``, or per bin between its edges when ``binned``.
         """
-        self._require_hadronic_yield(final_state)
         rows = {"photon": 1, "charged_lepton": 2, "neutrino": 3}[product]
         columns = points.size - 1 if binned else points.size
-        if final_state == "tau tau":
-            raise ValueError(
-                "The tau tau yields are undefined: this model has no tau decay "
-                "kernels."
-            )
+        if self._sigma_v(final_state, e_cm) == 0.0:
+            return np.zeros((rows, columns))
+        self._require_hadronic_yield(final_state, e_cm)
         if final_state == "mu mu":
             polarization = self._muon_polarization(e_cm)
             return _rates.muon_pair_yields(
@@ -1086,13 +1239,10 @@ class AxialVectorMediator(TheoryAnn):
         binned: bool,
     ) -> np.ndarray:
         """Return one open final state's resolved photons, as `_continuum` does."""
-        self._require_hadronic_yield(final_state)
+        if self._sigma_v(final_state, e_cm) == 0.0:
+            return np.zeros(points.size - 1 if binned else points.size)
+        self._require_hadronic_yield(final_state, e_cm, yield_stage="resolved_photons")
         emission = (parameters.alpha_em, cut)
-        if final_state == "tau tau":
-            raise ValueError(
-                "The tau tau yields are undefined: this model has no tau decay "
-                "kernels."
-            )
         if final_state == "pi pi pi0":
             transverse, longitudinal = self._rate_parts(final_state, e_cm)
             fraction = transverse / (transverse + longitudinal)
@@ -1228,12 +1378,12 @@ class AxialVectorMediator(TheoryAnn):
         helicities = _helicity_fractions(density)
         decays = [fs for fs, width in self._visible_widths().items() if width > 0.0]
         if "tau tau" in decays:
-            raise ValueError(
+            raise UnsupportedDomainError(
                 "The tau tau cascade is undefined: this model has no tau decay "
                 "kernels."
             )
         for fs in decays:
-            self._require_hadronic_yield(fs)
+            self._require_hadronic_yield(fs, self._mv, cascade=True)
         return (self._mv, energy), helicities, decays
 
     def _cascade(

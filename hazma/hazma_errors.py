@@ -7,6 +7,10 @@ class HazmaError(Exception):
     pass
 
 
+class UnsupportedDomainError(HazmaError, ValueError):
+    """An active description has no declared rate, range or yield support."""
+
+
 class NegativeSquaredMatrixElementError(HazmaError):
     """
     Exception raised when a negative squared matrix element
@@ -44,6 +48,10 @@ class HazmaWarning(UserWarning):
     """Base class for exceptions in Hazma."""
 
     pass
+
+
+class PerturbativityWarning(HazmaWarning):
+    """A dimensionless coupling exceeds the estimate sqrt(4 pi)."""
 
 
 class NegativeSquaredMatrixElementWarning(HazmaWarning):

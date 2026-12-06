@@ -4,7 +4,10 @@ Energies, masses and widths use MeV, and rates and cross sections use
 MeV⁻², per dark-matter pair.
 """
 
+from hazma.hazma_errors import PerturbativityWarning, UnsupportedDomainError
+
 from ._couplings import LeptonCouplings
+from ._domains import DomainDeclaration, DomainFlags, domain_declarations
 from ._model import AxialVectorMediator
 from ._uv import (
     AnomalyReport,
@@ -17,9 +20,14 @@ from ._uv import (
 __all__ = [
     "AnomalyReport",
     "AxialVectorMediator",
+    "DomainDeclaration",
+    "DomainFlags",
     "GenerationCharges",
     "H1H2SBounds",
     "LeptonCouplings",
+    "PerturbativityWarning",
     "UVModelCard",
+    "UnsupportedDomainError",
+    "domain_declarations",
     "minimal_h1h2s_bounds",
 ]
