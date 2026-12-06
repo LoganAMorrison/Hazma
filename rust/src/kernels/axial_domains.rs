@@ -305,7 +305,7 @@ pub const DOMAINS: &[Domain] = &[
         quality: "simplified_model",
         rate: true,
         transverse: false,
-        yields: CONTINUUM | PRIMARY_LINES,
+        yields: CONTINUUM | PRIMARY_LINES | RESOLVED_PHOTONS,
     },
     Domain {
         theory: "both",

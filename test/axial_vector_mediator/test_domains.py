@@ -101,7 +101,7 @@ def test_declarations_are_complete_immutable_and_distinguish_yield_stages(
     assert rows["v v", "dark"].rate
     assert rows["v v", "dark"].continuum
     assert not rows["v v", "dark"].transverse
-    assert not rows["v v", "dark"].resolved_photons
+    assert rows["v v", "dark"].resolved_photons
     assert rows["pi0 pi0 pi0", "axial"].continuum
     assert not rows["pi0 pi0 pi0", "axial"].cascade
     assert rows["pi pi pi0", "axial"].continuum == (theory == "chpt")
@@ -671,15 +671,12 @@ def test_public_yields_do_not_add_unmodeled_pair_condition(path: str) -> None:
     m = model(gaxx=0.0)
     q = 5000.0
     # Pair production is modeled, independently of the threshold-density
-    # approximation and the missing pair prompt-radiation calculation.
+    # approximation needed by its continuum and resolved-photon yields.
     assert "v v" in m.list_annihilation_final_states()
     assert m._unmodeled_thresholds() == {}
     assert m.annihilation_sigma_v(q)["v v"] > 0.0
-    if path in ("yields", "counts"):
+    if path in ("yields", "counts", "resolved", "resolved_counts"):
         with pytest.raises(UnsupportedDomainError, match="threshold density"):
-            _public_yield(m, "e e", path, q)
-    elif path in ("resolved", "resolved_counts"):
-        with pytest.raises(UnsupportedDomainError, match="pair prompt-radiation"):
             _public_yield(m, "e e", path, q)
     else:
         # A different channel's callable and the primary-line dictionary

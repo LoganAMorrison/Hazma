@@ -23,8 +23,9 @@ user-facing change even when no signature did.
   existing pair cascades and CMB fold under a checked threshold approximation;
   explicit conditional densities remain supported. The secluded benchmark
   gives 4.355230826e-26 cm³/s and an on-shell deposition contribution of
-  1.287792% of the stated Planck bound. Pair prompt radiation and scalar
-  completion exchange are not included. Existing released-output audit
+  1.287792% of the stated Planck bound in the dedicated no-prompt budget.
+  Normal photon spectra also include boosted prompt decay radiation;
+  scalar completion exchange is not included. Existing released-output audit
   samples remain bit-identical.
 - **Direct axial-model `pi0 g` continuum photons** reuse the neutral-pion
   two-photon box, preserving the separate primary photon and the declared
@@ -171,6 +172,18 @@ user-facing change even when no signature did.
   listed under `Changed`.
 
 ### Changed
+
+- **Axial-mediator pair photon spectra and limits** include the existing
+  resolved-photon decay cascades with `2 sum B_f` weighting. Electron-decaying
+  pairs no longer silently return zero photons in the normal spectrum path.
+  Explicit pair cuts are in each mediator's rest frame; automatic spectrum
+  cuts retain every contributing boosted photon. The secluded generic
+  `f_eff` rises from about 1.89235e-5 to 1.90789e-5. The dedicated no-prompt
+  pair fold and its 1.287792%-of-Planck comparison are unchanged. Real emission
+  retains the existing collinear approximation, without virtual/recoil
+  corrections to Born charged-lepton yields.
+- Pure-vector mediator-pair rates use a Ward-equivalent longitudinal basis
+  to avoid cancellation at small mediator mass, preserving the amplitude.
 
 - **CMB limits carry the Dirac population factor, and `f_eff_ep` reads its
   table at kinetic energy.** `TheoryCMB.cmb_limit` required

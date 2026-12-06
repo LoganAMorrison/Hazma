@@ -77,8 +77,9 @@
 - Task 14 adds exact simplified t/u pair rates and the guarded production
   density, with an on-shell secluded CMB contribution of 1.287792% of Planck.
   The direct `pi0 g` continuum reuses the neutral-pion box, retaining its
-  primary line and the existing Dalitz omission. Pair prompt photons and
-  named-completion scalar exchange remain unavailable.
+  primary line and the existing Dalitz omission. Normal pair photon spectra
+  include supported prompt decay radiation; named-completion scalar exchange
+  remains unavailable. The dedicated pair CMB fold stays no-prompt.
 
 ## Numerical impact so far
 
@@ -148,6 +149,14 @@ The focused axial suite passed 424 tests; the 164-sample released-output
 audit was bit-identical. Exact commands, benchmark values and remaining
 support limits are in `task-14-mediator-pairs.md`.
 
+PR #140 round 1 adds supported boosted prompt decay photons to normal pair
+spectra/limits while preserving the dedicated no-prompt CMB comparison.
+The generic secluded `f_eff` is about 1.90789e-5. The response-focused suite
+passed 433 tests. The final response gate passed with `3350 passed, 16 skipped,
+16 warnings, 127 subtests passed in 95.79s (0:01:35)`, with unchanged source
+hashes across the run. The full-gate count above records the earlier
+implementation head; the 164-sample released-output audit stays bit-identical.
+
 ## Open questions
 
 Later tasks must reconcile external photon source prescriptions and identify
@@ -181,8 +190,9 @@ Task 16 can generate its support matrix from `domain_declarations`, keeping
 rates, primary lines, continuum, resolved photons and cascades separate.
 The table's pair-continuum capability also requires the documented density
 guard and supported mediator decays. Preserve the explicit omissions:
-pair prompt radiation, named-completion scalar exchange, neutral-pion
-Dalitz e± and polarized `pi0 g` mediator cascades. The on-shell pair CMB
+named-completion scalar exchange, neutral-pion Dalitz e± and polarized
+`pi0 g` mediator cascades. Pair real-emission photons retain the existing
+collinear approximation without virtual/recoil corrections. The on-shell pair CMB
 benchmark does not include the research note's off-shell `VVee` bound.
 Task 10 is optional and moves to follow-on work at closeout.
 

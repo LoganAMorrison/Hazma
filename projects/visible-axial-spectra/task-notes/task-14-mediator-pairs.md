@@ -68,8 +68,11 @@ public-impact audit and full preflight.
   mixing contact. Rates remain available when the spin approximation fails;
   model-produced spectra/limits raise instead of fabricating a zero.
 - Inclusive pair continua use 2 sum B_decay K_decay; TheoryAnn applies the
-  production branching fraction once. They have no primary lines or pair
-  prompt radiation. Explicit pair resolved-photon requests raise.
+  production branching fraction once. The continua have no primary lines or
+  prompt photons. Normal photon spectra add the existing boosted resolved
+  decay emission with the same 2 sum B weighting and guarded marginal.
+  Explicit pair resolved APIs use a mediator-rest cut; normal spectra choose
+  the cut below every requested lab photon's possible rest energy.
 - Direct pi0 g now has the existing pi0 -> gamma gamma box at exact recoil
   energy, separate from its primary line. Dalitz e± remain omitted as for
   three pions. The vector-current correction to this modeled channel has
@@ -93,22 +96,33 @@ New public values from the secluded `UVModelCard` (100/75 MeV):
 | sigma v(v v), cm³/s | 4.3552308260023526e-26 |
 | BR(e e) | 1.982686736838471e-5 |
 | Conditional electron efficiency | 0.954466170402669 |
-| Pair efficiency | 1.89240741681838e-5 |
-| Ordinary full f_eff | 1.892351589220954e-5 |
+| Dedicated no-prompt pair efficiency | 1.89240741681838e-5 |
+| Ordinary full f_eff, including prompt photons | 1.9078900681667963e-5 |
 | Pair p_ann, cm³/s/MeV | 4.120935558541445e-33 |
 | Fraction of 3.2e-31 Planck bound | 0.012877923620442015 |
-| Full cmb_limit at that bound, cm³/s | 3.382035366184125e-24 |
+| Full cmb_limit at that bound, cm³/s | 3.354490967160108e-24 |
 
-The full adapter's generic epsrel=1e-3 quadrature differs from the dedicated
-pair fold by 2.95e-5 relative. The dedicated fold splits at table nodes and
-box edges and is pinned to 5e-8 absolute conditional efficiency; the generic
-adapter is checked at 3e-3 relative, covering its epsrel=1e-3 integration.
+The dedicated fold remains no-prompt, split at table nodes and box edges,
+and is pinned to 5e-8 absolute conditional electron efficiency. The generic
+charged-lepton contribution stays 1.892351589220954e-5; its 2.95e-5 relative
+difference from the dedicated fold is numerical quadrature. Normal photons
+now add 1.5538478945842271e-7, independently checked against an angular and
+log-energy fold giving 1.5538143206213867e-7. The generic adapter uses
+epsrel=1e-3 and is tested at 2e-3 relative. Its photon-inclusive full value
+must not be identified with the dedicated no-prompt Planck comparison.
 The direct pi0 g rate is retained
 (2.2444857938082224e-40 MeV⁻² at CMB q=200.000000002209 MeV).
 The symmetric-Dirac factor 1/(2m) occurs once. The on-shell result is
 1.287792%, meeting the plan's rounded about-1.288% gate. The research
 ratio 0.012861936 includes an additional conservative off-shell VVee bound
-3.92456e-34 cm³/s, and slightly different visible-input constants. Scaling
+and slightly different visible-input constants. In the pinned source's
+`cmb_results.json`, `offshell_VVee.sigma_v_bound_cm3s` is
+3.924560668835907e-34 cm³/s: it is a rate, not p_ann. Its `cmb.py::calculate`
+divides that rate by `2*m`, with m=0.1 GeV, to obtain
+1.9622803344179533e-33 cm³/s/GeV, equivalently
+1.9622803344179535e-36 cm³/s/MeV. That adds about 6.13213e-6 to the ratio to
+the 3.2e-31 cm³/s/MeV Planck bound. The source's total p_ann is
+4.115819565909511e-30 cm³/s/GeV, not per MeV. Scaling
 that entire research number by the table-interpolation ratio is not an
 exact on-shell target. No unimplemented off-shell bound is added here.
 
@@ -126,9 +140,9 @@ error. The corresponding rates and primary line are unchanged.
 - Sphinx axial guide, changelog, ADR-0004, task note and working-memory index;
   existing Dalitz follow-up/index now include the direct pi0 g omission.
 
-## Verification
+## Implementation Verification Before PR #140 Review Response
 
-Final verification uses the Task 13 review candidate
+The original implementation verification used the Task 13 review candidate
 `8b13d71209d174077a8341c00d4f466f2aba65b3`, including exact-rational anomaly
 checks and the reviewed public yield guards. The verified Task 14 patch
 applied three-way without conflicts. `_require_channel_yield`,
@@ -141,7 +155,7 @@ All missing-eta/phi, modeled-zero and closed/inactive-source regressions
 remain intact. The seven public-path cases that asserted `v v` was absent
 and unmodeled necessarily changed: the rate is now available, unrelated
 per-channel callables and primary-line queries stay usable, and requests
-for unavailable pair densities or prompt radiation still raise. This
+for unavailable pair densities or prompt radiation still raised at that head. This
 preserves their guard coverage without reintroducing an obsolete channel
 restriction. No optional feature changes were added. Upstream UV code,
 Cargo dependencies, domain documentation and Task 12/13 evidence are preserved.
@@ -186,9 +200,57 @@ PYTEST_XDIST_AUTO_NUM_WORKERS=4 scripts/agents/preflight.sh \
 
 - After refreshing these verification counts, `markdownlint --dot` on the
   Task 14 note and working-memory README and `git diff --check` passed.
-  No source changed after the full gate. Task 14 remains Complete; the
+  That gate precedes the response below. Task 14 remains Complete; the
   project remains In Progress, with the live handoff directed to Tasks 15/16.
   Original closed-task evidence in Task 5/7/9 notes remains historical.
+
+## PR #140 Round 1 Response
+
+The response starts from head `89fc6b8f34f945a0e4e681bfd03c3fbe05943e59`.
+
+- F1: normal photon spectra and limit hooks now include supported prompt
+  mediator-decay radiation. The differential rest cut is
+  E_lab,min/[gamma(1+beta)]; explicit resolved cuts remain in mediator rest
+  energy. Known neutrino zeros are retained; unknown cascades raise.
+- F4: committed independent trace pins at both density-guard branches give
+  Fzero=1.8292789110803647e-4 (M/m=0.75) and 5.309808433192292e-5 (0.99).
+  Public tests accept the last representable guard-edge energy and reject
+  the next float, while preserving its exact production rate.
+- F5: measured pure-vector nonconvergence at M/m=1e-6 one ulp above initial
+  threshold. For gA=0 only, epsilon_L -> epsilon_L-k/M is Ward-equivalent
+  and avoids large canceling components. Continuity is pinned down to
+  M/m=1e-8; moderate-mass equality is independently pinned by trace fixtures
+  and the pre-existing analytic vector cross section. Axial/mixed amplitudes
+  keep their original physical polarizations.
+- F7: source units and the factor 1/(2m) are explicitly reconciled above.
+- Whole-dictionary and thermal-domain refusals remain intentional (F2/F3).
+  Scalar exchange and Dalitz/polarized-radiation omissions are unchanged.
+  Real-emission photons use the existing collinear approximation and do not
+  apply virtual or recoil corrections to the Born charged-lepton yields.
+
+At 100/75 MeV with the electron-only test card, the normal photon yield at
+30 MeV changes from zero to 0.001154731566725364 MeV⁻¹. Pair continua and
+positrons are unchanged; the generic CMB quantities change as tabulated.
+
+Verification on the response source:
+
+- Editable `--features test-probes` rebuild passed after all Rust edits.
+- `cargo test --manifest-path rust/Cargo.toml --no-default-features`
+  with `--features test-probes axial_pairs`:
+  6 passed; includes independent trace, analytic vector and continuity checks.
+- `python -m pytest -n 0 test/axial_vector_mediator -q`:
+  `433 passed, 12 warnings in 20.75s`.
+- Independent photon tests cover e and mu cascades, 2B normalization,
+  explicit rest cuts, number-conserving bin integration, the normal limit
+  hook, nonradiating zeros, unavailable decays and photon CMB deposition.
+- Ruff, Black/isort and Markdown checks: passed. Public-impact audit:
+  164 samples bit-identical, maximum absolute difference 0.0.
+- The orchestrator ran the fresh full preflight on the frozen response
+  source: RESULT: PASS; `3350 passed, 16 skipped, 16 warnings,
+  127 subtests passed in 95.79s (0:01:35)`. Source hashes matched before
+  and after the gate. The earlier 3341-test result is historical.
+- Final note/README Markdown checks and `git diff --check` passed after this
+  receipt update. No source or test edits remain pending.
 
 ## Stale-state Sweep
 
@@ -211,6 +273,7 @@ and API documentation now point to the implemented pair interface.
 
 ADR-0004 now distinguishes single-mediator mixing checks from t/u production
 and records the implemented rate. The plan's rounded benchmark is unchanged.
-No scalar completion, pair prompt radiation or polarized pi0 g cascade is
-claimed. Task 15 can proceed with its existing pole inputs; Task 16 should
+No scalar completion or polarized pi0 g cascade is claimed. Pair prompt
+photons include only the stated real-emission decay approximations. Task 15
+can proceed with its existing pole inputs; Task 16 should
 retain these support limits in its generated matrix and benchmark cards.

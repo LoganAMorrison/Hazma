@@ -144,11 +144,11 @@ def test_production_cascades_preserve_conditional_yields_and_counts(
         )
 
 
-def test_pair_radiation_boundary_is_explicit() -> None:
+def test_pair_continuum_and_resolved_radiation_are_separate() -> None:
     m = model()
-    assert m.total_spectrum(30.0, 200.0) == 0.0
-    with pytest.raises(UnsupportedDomainError, match="pair prompt-radiation"):
-        m.rest_frame_resolved_photons(30.0, 200.0, cut=1.0)
+    assert m.mediator_pair_yields(30.0, 100.0, product="photon") == 0.0
+    assert m.total_spectrum(30.0, 200.0) > 0.0
+    assert m.rest_frame_resolved_photons(30.0, 200.0, cut=1.0)["v v"] > 0.0
 
 
 def test_secluded_public_cmb_benchmark() -> None:
@@ -168,12 +168,9 @@ def test_secluded_public_cmb_benchmark() -> None:
     # On-shell contribution only. The research total additionally includes
     # a conservative bound on off-shell VVee, absent from this prediction.
     assert ratio == pytest.approx(0.012877923620442, rel=2e-8)
-    # The normal CMB adapter also includes tiny direct contributions. Its
-    # generic quadrature uses 1e-3 relative tolerance and no box break points.
-    assert m.f_eff() == pytest.approx(pair_efficiency, rel=3e-3)
-    assert physical_rate / m.cmb_limit(
-        p_ann=p_ann_planck_temp_pol_lensing_bao
-    ) == pytest.approx(ratio, rel=3e-3)
+    # The dedicated budget is deliberately no-prompt. The normal adapter
+    # additionally includes boosted real radiation (independently tested).
+    assert m.f_eff() > pair_efficiency
     q = 2.0 * m.mx * (1.0 + 0.5 * vx_cmb(m.mx, 1e-4) ** 2)
     assert m.annihilation_sigma_v(q)["pi0 g"] > 0.0
 
@@ -209,3 +206,28 @@ def test_direct_pi0_gamma_continuum_lines_and_declared_omissions() -> None:
     m.mv = 150.0
     with pytest.raises(UnsupportedDomainError, match="pi0 g"):
         m.mediator_decay_yields([midpoint], 200.0, product="photon", density=TRANSVERSE)
+
+
+@pytest.mark.parametrize(
+    ("mass", "boundary"), [(75.0, 200.00079102031782), (99.0, 200.00004975001855)]
+)
+def test_density_guard_last_accepted_energy_and_next_float(
+    mass: float, boundary: float
+) -> None:
+    # Independent Dirac-trace pins at these guard-edge energies are in
+    # axial_pairs.csv: errors 1.82928e-4 and 5.30981e-5 for the r and
+    # sqrt(1-r) branches respectively. These are the last accepted floats.
+    m = model(mv=mass)
+    assert np.array_equal(m.mediator_pair_density(boundary), TRANSVERSE)
+    rejected = np.nextafter(boundary, np.inf)
+    with pytest.raises(UnsupportedDomainError, match="approximation"):
+        m.mediator_pair_density(rejected)
+    assert m.annihilation_sigma_v_funcs()["v v"](rejected) > 0.0
+
+
+def test_pure_vector_rate_continuity_at_tiny_mediator_mass() -> None:
+    m = model(mv=1e-4, gvxx=0.007, gaxx=0.0)
+    q = np.array([200.0, np.nextafter(200.0, np.inf), 200.00000001])
+    rates = m.annihilation_sigma_v_funcs()["v v"](q)
+    # The first nonzero beta^2 is machine scale; the third is 1e-10.
+    assert_allclose(rates, rates[0], rtol=2e-10, atol=0.0)

@@ -190,7 +190,7 @@ nothing about an unrelated axial-current amplitude. Polarized mediator
 ``pi0 g`` decay cascades remain unavailable.
 
 Mediator-pair production
------------------------
+------------------------
 
 ``annihilation_sigma_v_funcs()["v v"]`` gives the t/u-only rate in MeV⁻²
 per annihilating pair, with the identical-boson factor included and no
@@ -198,7 +198,10 @@ population factor. It remains available outside the spin approximation.
 ``mediator_pair_density(e_cm=None)`` gives the diagonal 3×3 marginal of
 either mediator, defaulting to ``e_cm=2 mx``. Pure-vector and pure-axial
 couplings produce transverse vectors there; mixed couplings can produce a
-longitudinal fraction. Closed or zero-coupling threshold production has
+physical helicity-zero fraction. This is distinct from the source-longitudinal
+single-mediator response. The pair declaration's ``transverse=False`` means
+it does not define a single-mediator partial width, not that its vectors lack
+transverse helicities. Closed or zero-coupling threshold production has
 no normalized density and raises ``UnsupportedDomainError``.
 
 For nonzero velocity the density is a threshold approximation. Its guard is
@@ -250,9 +253,11 @@ Resolved photons
 ``mediator_decay_resolved_photon_counts`` return the prompt real-emission
 photons at :math:`O(\alpha)` per Born annihilation or decay into each open
 final state, above an infrared ``cut`` in MeV on the photon energy in the
-centre-of-mass or mediator rest frame. They add to the photons of the yields
-above, which hold no prompt radiation. The supported neutral final states
-have zero resolved emission.
+annihilation frame for direct states or mediator rest frame for decays,
+including each mediator of ``v v``. They add to the photons of the continuum
+yields above. Supported nonradiating decay chains, such as neutrinos, have
+zero resolved emission; a neutral mediator with charged decay products can
+radiate through those products.
 
 ``pi pi pi0`` is exact at tree level within the leading-order current: in
 sigma-model coordinates the photon couples only to the external charged
@@ -277,9 +282,17 @@ Gamma-ray limits and the CMB
 ----------------------------
 
 The photon ``spectra`` add each direct final state's resolved prompt photons
-to its continuum. The ``v v`` contribution retains the cascade-only boundary
-of ``mediator_pair_yields`` and includes no pair prompt radiation; an explicit
-resolved-pair-photon request raises. In the centre-of-mass frame the resolved density at a photon energy
+to its continuum. For ``v v`` they also add the boosted real emission from
+supported mediator decays, with weight :math:`2\sum_f B_f K_f^\gamma`.
+Each mediator has energy ``e_cm/2`` and the guarded production marginal.
+The underlying ``mediator_pair_yields`` continuum remains unchanged.
+Normal differential spectra use a mediator-rest cut equal to the lowest
+requested lab photon energy divided by :math:`\gamma(1+\beta)`, so no
+contributing forward-boosted photon is excluded. Explicit resolved APIs
+interpret ``cut`` in each mediator's rest frame for ``v v`` (in the
+annihilation frame for direct final states).
+Neutrino decays remain exact photon zeros; unavailable decay contributions
+raise rather than silently disappearing. In the centre-of-mass frame the resolved density at a photon energy
 does not depend on a cut below that energy, so these spectra need no cut, and
 ``total_spectrum``, ``total_conv_spectrum_fn``, ``binned_limit``,
 ``unbinned_limit``, ``f_eff`` and ``cmb_limit`` use them as they use any
@@ -310,8 +323,14 @@ with the symmetric-Dirac factor :math:`1/(2m_\chi)` applied once. This is
 cascade efficiency is 0.9544662 with Hazma's linear-in-energy deposition
 tables. The research note's total also includes a conservative off-shell
 ``VVee`` bound, which is not an on-shell prediction of this implementation.
-The ordinary ``f_eff``/``cmb_limit`` adapters include the available direct
-channels as well as the pair channel.
+The dedicated ``mediator_pair_f_eff`` budget remains no-prompt and retains
+that comparison. The ordinary ``f_eff``/``cmb_limit`` adapters include the
+available direct channels and boosted prompt decay photons; the secluded
+full ``f_eff`` is about 1.90789e-5, versus the dedicated pair value
+1.89241e-5. Real emission is normalized per Born decay. Virtual corrections
+and the compensating recoil correction to the charged-lepton spectra are
+not included; the lepton emission retains the existing collinear
+Altarelli-Parisi approximation.
 
 UV model cards
 --------------

@@ -247,7 +247,8 @@ class AxialVectorMediator(TheoryAnn):
     products of a moving mediator's decays from its helicity density, and
     `mediator_pair_yields` and `mediator_pair_counts` the inclusive yield of
     a mediator pair. The yields and cascades hold no prompt radiation, and
-    `spectra` adds it for direct final states only: `rest_frame_resolved_photons`,
+    `spectra` adds it for direct states and boosted mediator decays:
+    `rest_frame_resolved_photons`,
     `mediator_decay_resolved_photons` and their counts give the
     real-emission photons above an infrared cut.
     `mediator_pair_f_eff` is the CMB deposition efficiency of a mediator
@@ -1295,9 +1296,19 @@ class AxialVectorMediator(TheoryAnn):
         if self._yield_vanishes(final_state, e_cm):
             return np.zeros(points.size - 1 if binned else points.size)
         if final_state == "v v":
-            raise UnsupportedDomainError(
-                "The mediator-pair prompt-radiation contribution is unavailable; "
-                "normal pair spectra include cascade continuum only."
+            density = self.mediator_pair_density(e_cm)
+            mediator, helicities, decays = self._mediator_decays(e_cm / 2.0, density)
+            branching = self._pair_branching_fractions()
+            return sum(
+                (
+                    2.0
+                    * branching[fs]
+                    * self._cascade_radiation(
+                        fs, points, (mediator, helicities), cut, binned=binned
+                    )
+                    for fs in decays
+                ),
+                np.zeros(points.size - 1 if binned else points.size),
             )
         self._require_hadronic_yield(final_state, e_cm, yield_stage="resolved_photons")
         emission = (parameters.alpha_em, cut)
@@ -1319,7 +1330,8 @@ class AxialVectorMediator(TheoryAnn):
 
         The yield is the real emission at :math:`O(\alpha)` per Born
         annihilation into that final state, in the :math:`\chi\bar\chi`
-        centre-of-mass frame, of photons above ``cut`` in that frame. It adds
+        centre-of-mass frame. For direct states ``cut`` is in that frame;
+        for ``"v v"`` it is in each mediator's rest frame. It adds
         to the photons of `rest_frame_yields`, which hold no prompt
         radiation, and like them carries no branching fraction. `spectra`
         already includes it, so do not add it to `spectra` again.
@@ -1331,14 +1343,15 @@ class AxialVectorMediator(TheoryAnn):
         e_cm : float
             Center-of-mass energy in MeV.
         cut : float
-            Infrared cut on the photon energy in MeV, positive.
+            Positive infrared cut in MeV: in the annihilation rest frame
+            for direct states, or each mediator's rest frame for ``"v v"``.
 
         Returns
         -------
         dict of str to float or numpy.ndarray
             :math:`dN/dE` in MeV⁻¹ for each final state with a nonzero rate
             at ``e_cm``, shaped like ``energies``, and zero for the states
-            without charged particles.
+            with no radiating particles in their supported decay chains.
 
         Raises
         ------
@@ -1362,7 +1375,7 @@ class AxialVectorMediator(TheoryAnn):
         approximation that needs :math:`\sqrt{s} \gg 2m`: near the
         ``"mu mu"`` threshold its soft limit exceeds the exact eikonal one
         9.2 times at 215 MeV and 1.67 times at 250 MeV. Every final state
-        takes exactly one of the two, and Hazma's generic final-state
+        or mediator decay takes exactly one of the two, and generic final-state
         radiation is never added, so no emission is counted twice. The
         virtual corrections, which cancel the logarithm of ``cut``, and the
         :math:`O(\alpha)` recoil and virtual corrections to the decay
@@ -1398,7 +1411,8 @@ class AxialVectorMediator(TheoryAnn):
         e_cm : float
             Center-of-mass energy in MeV.
         cut : float
-            Infrared cut on the photon energy in MeV, positive.
+            Positive infrared cut in MeV: in the annihilation rest frame
+            for direct states, or each mediator's rest frame for ``"v v"``.
 
         Returns
         -------
@@ -1629,7 +1643,11 @@ class AxialVectorMediator(TheoryAnn):
                 mediator,
                 helicities,
             )
-        return np.zeros(points.size - 1 if binned else points.size)
+        if final_state in _NEUTRINO_FLAVORS:
+            return np.zeros(points.size - 1 if binned else points.size)
+        raise UnsupportedDomainError(
+            f"The {final_state} resolved-photon cascade is unavailable."
+        )
 
     def mediator_decay_resolved_photons(
         self,
@@ -2098,16 +2116,21 @@ class AxialVectorMediator(TheoryAnn):
 
         In the centre-of-mass frame the resolved density at a photon energy
         does not depend on an infrared cut below it, so the cut is the
-        smallest requested energy and every energy gets its real emission.
+        smallest requested energy. For ``v v`` this cut is divided by the
+        largest Doppler factor before evaluating the rest-frame emission.
         """
         continuum = self._final_state_yield(final_state, "photon", energies, e_cm)
         points = np.ascontiguousarray(np.reshape(energies, -1), dtype=float)
-        if points.size == 0 or final_state == "v v":
-            # Pair cascades retain their continuum-only radiation boundary.
+        if points.size == 0:
             return continuum
-        radiation = self._radiation(
-            final_state, points, float(e_cm), float(points.min()), binned=False
-        )
+        cut = float(points.min())
+        if final_state == "v v" and e_cm > 2.0 * self._mv:
+            energy = e_cm / 2.0
+            momentum = np.sqrt((energy - self._mv) * (energy + self._mv))
+            # The most forward photon maximizes the Doppler shift. A rest
+            # cut at this inverse shift retains every requested lab energy.
+            cut /= (energy + momentum) / self._mv
+        radiation = self._radiation(final_state, points, float(e_cm), cut, binned=False)
         return _scalar_or_array(continuum + radiation.reshape(np.shape(continuum)))
 
     def _gamma_ray_line_energies(self, e_cm: float) -> dict[str, float]:

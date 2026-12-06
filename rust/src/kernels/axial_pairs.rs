@@ -157,25 +157,24 @@ fn spin_sums(
     cosine: f64,
 ) -> [f64; 3] {
     let sine = (1.0 - cosine * cosine).max(0.0).sqrt();
+    // For a conserved vector current, subtracting k/M from epsilon_L
+    // leaves the full t+u amplitude unchanged by its Ward identities.
+    // This avoids large longitudinal components that cancel at small M.
+    let (long_time, long_space) = if axial == 0.0 {
+        let small = mediator / (energy + pout);
+        (-small, small)
+    } else {
+        (pout / mediator, energy / mediator)
+    };
     let pol1 = [
         [0.0, cosine, 0.0, -sine],
         [0.0, 0.0, 1.0, 0.0],
-        [
-            pout / mediator,
-            energy * sine / mediator,
-            0.0,
-            energy * cosine / mediator,
-        ],
+        [long_time, long_space * sine, 0.0, long_space * cosine],
     ];
     let pol2 = [
         pol1[0],
         pol1[1],
-        [
-            pout / mediator,
-            -energy * sine / mediator,
-            0.0,
-            -energy * cosine / mediator,
-        ],
+        [long_time, -long_space * sine, 0.0, -long_space * cosine],
     ];
     let propagator = |sign: f64| {
         let x = -sign * pout * sine;
@@ -318,6 +317,20 @@ mod tests {
                 sigma_xx_to_vv(q, 100.0, 75.0, 0.3) * moller_velocity(q, 100.0),
                 2e-10,
             );
+        }
+    }
+
+    #[test]
+    fn conserved_vector_current_is_continuous_for_small_mediator_mass() {
+        for ratio in [1e-3, 1e-5, 1e-6, 1e-8] {
+            let pair = MediatorPair::new(100.0, 100.0 * ratio, 0.007, 0.0).unwrap();
+            let cold = pair.sigma_v(200.0).unwrap();
+            let adjacent = f64::from_bits(200.0_f64.to_bits() + 1);
+            // The Ward-equivalent basis removes longitudinal cancellation;
+            // adjacent energies differ physically only at roundoff scale.
+            close(pair.sigma_v(adjacent).unwrap(), cold, 2e-12);
+            // A finite beta^2=1e-10 gives an O(1e-10) vector correction.
+            close(pair.sigma_v(200.00000001).unwrap(), cold, 2e-10);
         }
     }
 
