@@ -120,10 +120,10 @@ After Task 9 the path-scoped preflight passed with `3026 passed, 16 skipped,
 the `deposition` and `box_edges` Rust unit tests number 5. The literal
 commands are in `task-9-observation-adapters.md`.
 
-Task 12's full preflight on the final Task 11 candidate passed with
-`3055 passed, 16 skipped, 5 warnings, 127 subtests passed`. The rebuilt
-extension passed all 13 focused UV tests. The commands and numerical
-results are in `task-12-uv-model-cards.md`.
+Task 12's full preflight after review fixes passed with `3058 passed, 16
+skipped, 4 warnings, 127 subtests passed`. The rebuilt extension passed all 16
+focused UV tests. The commands and numerical results are in `task-12-uv-model-
+cards.md`.
 
 ## Open questions
 

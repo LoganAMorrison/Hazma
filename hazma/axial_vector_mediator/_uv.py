@@ -97,8 +97,12 @@ class AnomalyReport:
     su3_su3_x, su2_su2_x, y_y_x, y_x_x, x_x_x, gravity_x : float or None
         Anomalies in the all-left-handed convention, using fundamental
         Dynkin index 1/2 and Standard Model hypercharges. The anomaly
-        calculation sets residuals consistent with roundoff to zero. A
-        nonzero coefficient outside the floating-point range is ``None``.
+        calculation evaluates rounded Standard Model charges within each
+        generation and cancels equal and opposite singlet contributions
+        before summation. ``None`` marks a coefficient outside the
+        floating-point range or a residual whose cancellation is
+        numerically unresolved. Both cases prevent certification of
+        anomaly cancellation.
     """
 
     su3_su3_x: float | None
@@ -192,11 +196,15 @@ def _anomaly_report(
     report = AnomalyReport(*_uv.uv_anomalies(rows, (dark, *spectators)))
     if report.is_anomaly_free:
         return report
-    message = f"Anomalous U(1)' charge assignment: {report!r}."
-    if any(getattr(report, field.name) is None for field in fields(report)):
-        message += (
-            " Nonzero coefficients outside the floating-point range are shown as None."
-        )
+    coefficients = tuple(getattr(report, field.name) for field in fields(report))
+    issue = (
+        "Anomalous U(1)' charge assignment"
+        if any(value is not None and value != 0.0 for value in coefficients)
+        else "U(1)' anomaly cancellation could not be verified"
+    )
+    message = f"{issue}: {report!r}."
+    if None in coefficients:
+        message += " Unresolved or unrepresentable coefficients are shown as None."
     if strict:
         raise ValueError(message)
     warnings.warn(message, UserWarning, stacklevel=4)
@@ -287,7 +295,7 @@ def _charge_card(  # noqa: PLR0913 - matching and anomaly inputs describe distin
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class UVModelCard:
-    """Immutable matched couplings and UV diagnostics for the axial mediator.
+    r"""Immutable matched couplings and UV diagnostics for the axial mediator.
 
     Parameters
     ----------
@@ -308,15 +316,20 @@ class UVModelCard:
     completion : str
         Name of the charge assignment or matching prescription.
     photon_kinetic_mixing : float or None
-        Dimensionless loop-induced photon kinetic mixing at the mediator
-        pole when provided, as in the secluded card.
+        Dimensionless photon-loop parameter :math:`\epsilon_\gamma` at the
+        mediator pole in the secluded card. The induced current has
+        :math:`g_V^f=-e\epsilon_\gamma Q_f`. For the same light electromagnetic
+        current, this corresponds to
+        :math:`\epsilon_\gamma\simeq-\epsilon_B\cos\theta_W` in the
+        hypercharge-mixing convention of :meth:`from_charges`.
 
     Notes
     -----
     The matching is tree level except for the declared secluded photon loop.
-    Active-neutrino rates assume extra sterile or spectator states are outside
-    the low-energy theory. Cancellation of the six anomalies alone does not
-    specify the masses or scalar dynamics of a completion.
+    Only active left-handed neutrinos enter the low-energy model. Its
+    computed widths assume sterile fermions and spectators are too heavy
+    to appear as mediator decay products. Anomaly cancellation alone
+    supplies no spectator masses or scalar dynamics.
     """
 
     mediator_mass: float
@@ -385,8 +398,11 @@ class UVModelCard:
             Dimensionless (left, right) charges of the dark fermion and
             a sequence of such pairs for SM-neutral Dirac spectators.
         kinetic_mixing : float
-            Dimensionless hypercharge kinetic mixing in
-            :math:`-\epsilon B_{\mu\nu}X^{\mu\nu}/2`, with magnitude below one.
+            Dimensionless :math:`\epsilon_B` in
+            :math:`-\epsilon_B B_{\mu\nu}X^{\mu\nu}/2`, with magnitude below
+            one. The unmixed interactions are :math:`-g_Y Y B_\mu J^\mu`
+            and :math:`+g'z X_\mu J^\mu`. The electromagnetic term for a
+            light mediator is :math:`+e\epsilon_B\cos\theta_W Q_f`.
         doublet_average : float
             Dimensionless VEV-squared-weighted doublet gauge charge.
         strict : bool
@@ -431,6 +447,9 @@ class UVModelCard:
         ----------
         quark_doublet_charge, lepton_doublet_charge, higgs_charge : float
             Dimensionless gauge charges of Q_L, L_L, and the Higgs doublet.
+            The Yukawa-invariant right-handed neutrino enters the anomaly
+            report with charge equal to the sum of the lepton-doublet and
+            Higgs charges.
         gauge_coupling, mediator_mass, qcd_scheme, scale_mev : float or str
             As in :meth:`from_charges`. Both mass and scale are in MeV.
         dark_charges, spectators, kinetic_mixing, strict
@@ -585,8 +604,9 @@ class UVModelCard:
         width : float or None
             Optional total-width override in MeV. Supply a width when the
             hadronic theory cannot compute a complete width at the mediator
-            mass. The override sets only the propagator width. Partial
-            widths and annihilation totals retain their domain checks.
+            mass or the UV spectrum contains additional open decays. The
+            override sets only the propagator width. Partial widths and
+            annihilation totals retain their domain checks.
 
         Returns
         -------

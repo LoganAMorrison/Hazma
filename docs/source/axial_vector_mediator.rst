@@ -209,8 +209,11 @@ card. The matching does not evolve the hadronic current.
 
 If the chosen hadronic theory cannot compute a complete width at the
 mediator mass, pass an externally supplied ``width`` in MeV to
-``build_model``. The override sets the propagator width. Partial widths
-and annihilation totals retain the model's domain checks.
+``build_model``. The computed width assumes extra sterile fermions and
+spectators are above the decay threshold. Use a supplied total width
+when the UV spectrum includes additional open decays. The override sets
+the propagator width, while partial widths and annihilation totals
+retain the model's domain checks.
 
 ``from_charges`` takes one :class:`~hazma.axial_vector_mediator.GenerationCharges`
 per generation and optional SM-singlet Dirac spectator charge pairs.
@@ -219,8 +222,10 @@ charges and checks that both members of each doublet share their left charge.
 The anomaly report uses the unrotated charges, subtracts right-handed
 fermions, and includes the chiral dark fermion and any declared spectators.
 An anomalous assignment emits a warning, or raises with ``strict=True``.
-The cancellation test uses normalized charges. A nonzero coefficient
-too small or large to represent is reported as ``None``.
+The cancellation test uses normalized charges within each sector and
+removes exact singlet cancellations before summation. A coefficient
+that cannot be represented or whose cancellation is unresolved is
+reported as ``None`` and prevents an anomaly-free verdict.
 Right-handed neutrinos enter the UV anomaly sum. The low-energy model
 takes only the active left-handed neutrino coupling.
 
@@ -250,7 +255,13 @@ and their corresponding active neutrino flavors. The real muon-minus-tau
 photon loop is evaluated at the supplied mediator mass and requires
 :math:`M_{Z'}<2m_\mu`. It gives the electron vector coupling and the
 associated quark electromagnetic currents. The card fixes those on-shell
-values in the low-energy model. Running off shell, absorptive contributions
+values in the low-energy model. The reported photon-loop parameter
+:math:`\epsilon_\gamma` contributes :math:`-e\epsilon_\gamma Q_f` to the
+vector coupling. Generic hypercharge kinetic mixing :math:`\epsilon_B`
+projects onto :math:`+e\epsilon_B\cos\theta_W Q_f` for a light mediator
+in the specified current convention. Equating the electromagnetic
+terms gives :math:`\epsilon_\gamma\simeq-\epsilon_B\cos\theta_W`.
+Running off shell, absorptive contributions
 above dimuon threshold, and an independent UV contact are outside this
 matching prescription.
 

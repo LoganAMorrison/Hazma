@@ -39,12 +39,19 @@ secluded completions onto the axial-vector mediator's low-energy couplings.
   convention. SM-singlet spectators contribute to the cubic and gravitational
   coefficients. The generic input can be supplied as charges or constructed
   from generation-level vector and axial charges.
-- The cancellation verdict comes from the normalized charge sums. A
-  nonzero residual outside the finite nonzero floating-point range is
-  reported as `None`, so underflow and overflow cannot turn it into a
-  canceled coefficient. The default card warns and strict mode rejects
-  the same physical anomalous assignment at charge scales 1e-150, 1 and
-  1e150. The paired anomaly-free controls pass at all three scales.
+- Cancellation uses a separate local scale for each anomaly and Standard
+  Model generation. Equal and opposite singlet contributions cancel before
+  they can determine a scale or tolerance. Factored odd-power differences
+  and compensated sums retain the independent residuals. The report uses
+  `None` for unresolved or unrepresentable arithmetic, which prevents
+  an anomaly-free verdict.
+- With or without a neutral vectorlike spectator of charge 1e6, the
+  anomalous dark example has cubic residual -6 and zero gravitational
+  residual. The visible example likewise keeps its cubic +12 and zero
+  gravitational residual after adding a reversed dark pair with charges
+  of magnitude 1e6. Default mode warns and strict mode rejects both
+  assignments, including either order of the spectators. Uniform charge
+  scales 1e-150, 1 and 1e150 also preserve the verdict.
 - Exact neutral matching selects the lighter massive eigenstate with positive
   projection onto the new gauge boson. It takes its physical mass below the
   unmixed Z mass and the VEV-weighted doublet charge. This inputs a scalar
@@ -53,7 +60,14 @@ secluded completions onto the axial-vector mediator's low-energy couplings.
 - Eq. `uv-massrel` gives 15565.0345528 MeV and 0.0267718341 with Hazma's
   electroweak VEV for the illustrative point quoted as 15.55 GeV / 0.0268.
   Anomaly cancellation and phase-locking embeddability are separate
-  diagnostics.
+  diagnostics. With a 246 GeV VEV, the corresponding values are
+  15550.6249392 MeV and 0.0268196180.
+- The generic hypercharge sign follows the pinned `ax_uv.py` convention.
+  Its light electromagnetic term is positive in `epsilon_B e cos(theta_W) Q`.
+  The secluded loop takes the sign of the positive electron coupling in
+  the pinned calculation, so its electromagnetic term is
+  `-e epsilon_gamma Q`. Equating the two light-current coefficients gives
+  `epsilon_gamma = -epsilon_B cos(theta_W)`.
 - The secluded model freezes the real photon-mixing loop at the mediator
   pole below dimuon threshold. For the reference masses and alpha it gives
   the note's `gVee = 1.323116473027685e-7`. The public card uses Hazma's
@@ -71,20 +85,20 @@ secluded completions onto the axial-vector mediator's low-energy couplings.
 - Build the worktree extension with
   `uv pip install -e . --config-setting 'build-args=--features test-probes'`
   and check the imported paths for both `hazma` and `hazma._core`.
-- On the final Task 11 candidate, the rebuilt extension gave
-  `13 passed in 4.66s` with
-  `pytest -n 0 -q test/axial_vector_mediator/test_uv.py`. The regression
-  exercises both default and strict modes at all three charge scales.
-- The NumPy gauge-basis generalized eigensystem checks the neutral rotation.
-  Tests also check the analytic single-doublet small-mass limit, anomaly
-  coefficients and spectator cancellation, the minimal mass relation, and
-  the independently integrated Feynman-parameter loop.
-- The three focused Rust UV tests cover the zero-momentum photon loop,
-  aligned-charge cancellation across scales and cubic residuals outside the
-  floating-point range. Clippy and the formatting checks pass.
-- Full preflight on the final Task 11 candidate ran the complete pytest
-  suite and returned `RESULT: PASS` with `3055 passed, 16 skipped,
-  5 warnings, 127 subtests passed in 72.88s (0:01:12)`.
+- The rebuilt extension gave `16 passed in 0.43s` with
+  `pytest -n 0 -q test/axial_vector_mediator/test_uv.py`. Coverage
+  includes the charge-hierarchy and rescaling reproductions, the signed
+  light-limit mixing conversion, the non-identical generation handoff,
+  and the unchanged RChT guard with or without a propagator width.
+- An independent exact-rational oracle agreed on all 1,536 coefficients
+  across 256 distinct charge assignments with shuffled, exactly
+  canceling heavy spectators.
+- The three focused Rust UV tests passed. They cover the zero-momentum
+  loop, aligned-charge cancellation and cubic residuals outside the
+  floating-point range.
+- After review fixes, full preflight returned `RESULT: PASS` with:
+  `3058 passed, 16 skipped, 4 warnings, 127 subtests passed in 100.07s
+  (0:01:40)`.
 
 ## Performance
 
@@ -95,11 +109,11 @@ eigensystem, explicit Python charge and mass formulas, and SciPy quadrature.
 
 | Operation | Rust/PyO3 (us) | Oracle (us) |
 | --- | ---: | ---: |
-| Neutral rotation and matched couplings | 0.544 | 33.207 |
-| Anomaly coefficients | 0.389 | 2.115 |
-| Minimal phase-locking bounds | 0.061 | 0.134 |
-| Secluded photon loop and visible couplings | 0.533 | 5.444 |
-| Four gauge-charge conversions | 0.343 | 0.404 |
+| Neutral rotation and matched couplings | 0.531 | 22.183 |
+| Anomaly coefficients | 0.861 | 2.053 |
+| Minimal phase-locking bounds | 0.058 | 0.126 |
+| Secluded photon loop and visible couplings | 0.513 | 4.017 |
+| Four gauge-charge conversions | 0.365 | 0.397 |
 
 ## Public impact
 
@@ -120,7 +134,7 @@ The following dispositions condense the command output.
 - The hidden-aware stale-phrase sweep found Task 11's historical Task 12
   handoff (KEPT). The live task table and next-task handoff use the
   shipped card API (EDITED).
-- The focused suite has 13 tests. The impact script rechecks the recorded
+- The focused suite has 16 tests. The impact script rechecks the recorded
   164 outputs. Eq. `uv-massrel` and the two loop-input evaluations
   reproduce the numerical claims above.
 

@@ -88,23 +88,110 @@ def test_anomaly_status_survives_gauge_charge_rescaling(
         "dark_charges": (scale, 0.0),
         "spectators": ((scale, 2.0 * scale),),
     }
-    with pytest.raises(ValueError, match="Anomalous U"):
+    message = (
+        "Anomalous U" if cubic is not None else "cancellation could not be verified"
+    )
+    with pytest.raises(ValueError, match=message):
         UVModelCard.from_charges(**kwargs, strict=True)
-    with pytest.warns(UserWarning, match="Anomalous U") as caught:
+    with pytest.warns(UserWarning, match=message) as caught:
         card = UVModelCard.from_charges(**kwargs)
     assert card.dark_vector == pytest.approx(0.05, rel=1e-15)
     assert card.dark_axial == pytest.approx(-0.05, rel=1e-15)
     assert card.anomaly_report == AnomalyReport(0.0, 0.0, 0.0, 0.0, cubic, 0.0)
     assert not card.anomaly_report.is_anomaly_free
     if cubic is None:
-        assert "Nonzero coefficients outside the floating-point range" in str(
-            caught[0].message
-        )
+        assert "Unresolved or unrepresentable coefficients" in str(caught[0].message)
 
     kwargs["spectators"] = ((0.0, scale),)
     canceled = UVModelCard.from_charges(**kwargs, strict=True)
     assert canceled.anomaly_report == AnomalyReport(*(0.0,) * 6)
     assert canceled.anomaly_report.is_anomaly_free
+
+
+def test_dark_anomaly_survives_neutral_spectator_and_spectator_order() -> None:
+    kwargs = {
+        **_METADATA,
+        "provenance": "neutral spectator hierarchy",
+        "generations": (_ZERO,) * 3,
+        "gauge_coupling": 1e-7,
+        "mediator_mass": 75.0,
+        "dark_charges": (1.0, 0.0),
+    }
+    neutral = (1e6, 1e6)
+    anomalous = (1.0, 2.0)
+    for spectators in ((anomalous,), (neutral, anomalous), (anomalous, neutral)):
+        with pytest.raises(ValueError, match="Anomalous U"):
+            UVModelCard.from_charges(**kwargs, spectators=spectators, strict=True)
+        with pytest.warns(UserWarning, match="Anomalous U"):
+            card = UVModelCard.from_charges(**kwargs, spectators=spectators)
+        assert card.anomaly_report == AnomalyReport(0.0, 0.0, 0.0, 0.0, -6.0, 0.0)
+
+
+def test_visible_cubic_anomaly_survives_reversed_dark_pair() -> None:
+    # All-left-handed gravity sum cancels. For the cubic anomaly the
+    # visible residual is -3 - [(-2)^3 + (-2)^3 + 1^3] = +12.
+    generations = tuple(
+        GenerationCharges(1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0, -1.0, -1.0, z)
+        for z in (-2.0, -2.0, 1.0)
+    )
+    kwargs = {
+        **_METADATA,
+        "provenance": "reversed dark pair hierarchy",
+        "generations": generations,
+        "gauge_coupling": 1e-6,
+        "mediator_mass": 75.0,
+    }
+    dark = 1e6
+    for options in (
+        {},
+        {"dark_charges": (dark, -dark), "spectators": ((-dark, dark),)},
+    ):
+        with pytest.raises(ValueError, match="Anomalous U"):
+            UVModelCard.from_charges(**kwargs, **options, strict=True)
+        with pytest.warns(UserWarning, match="Anomalous U"):
+            card = UVModelCard.from_charges(**kwargs, **options)
+        assert card.anomaly_report == AnomalyReport(0.0, 0.0, 0.0, 0.0, 12.0, 0.0)
+
+
+def test_distinct_generations_build_with_width_override_and_keep_rcht_guard() -> None:
+    # Binary-fraction charges and zero mixing make the matched vector and
+    # axial quark coefficients independently exact.
+    with pytest.warns(UserWarning, match="Anomalous U"):
+        card = UVModelCard.from_charges(
+            **_METADATA,
+            provenance="distinct flavor mapping",
+            generations=(
+                GenerationCharges(0.5, 1.25, -0.25, 0.125, -0.375),
+                GenerationCharges(-0.25, 0.75, 0.125, -0.375, 0.125),
+                GenerationCharges(0.75, -0.5, 0.25, 0.625, -0.125),
+            ),
+            gauge_coupling=0.25,
+            mediator_mass=500.0,
+            dark_charges=(1.0, -1.0),
+        )
+    with pytest.raises(ValueError, match=r"unmodeled hadronic.*pi pi pi0"):
+        card.build_model(100.0, theory="rcht")
+
+    override = 0.125
+    model = card.build_model(100.0, theory="rcht", width=override)
+    assert model.width_v == override
+    assert (model.gvuu, model.gvdd, model.gvss) == (0.21875, 0.03125, -0.015625)
+    assert (model.quarks.gau, model.quarks.gad, model.quarks.gas) == (
+        0.09375,
+        -0.09375,
+        0.046875,
+    )
+    charm_axial = 0.125
+    assert model.gacc == charm_axial
+    assert (model.leptons.gnue, model.leptons.gnumu, model.leptons.gnutau) == (
+        0.03125,
+        -0.09375,
+        0.15625,
+    )
+    with pytest.raises(ValueError, match=r"unmodeled hadronic.*pi pi pi0"):
+        model.partial_widths()
+    with pytest.raises(ValueError, match="pi pi pi0"):
+        model.annihilation_sigma_v(500.0)
 
 
 def test_neutral_mapping_matches_direct_kinetic_eigensystem() -> None:
@@ -212,10 +299,19 @@ def test_type_i_alignment_and_phase_locking_are_separate() -> None:
     assert card.leptons.gnue == pytest.approx(-0.002)
     bounds = minimal_h1h2s_bounds(card.mediator_mass, card.quarks.gau, card.dark_axial)
     assert not bounds.within_mass_relation
-    # Eq. uv-massrel with Hazma's electroweak VEV gives 15.565 GeV.
-    # The research summary quotes 15.55 GeV and 0.0268.
-    assert bounds.minimum_mediator_mass == pytest.approx(15550.0, abs=20.0)
-    assert bounds.maximum_dark_axial == pytest.approx(0.0268, abs=4e-5)
+    # Eq. uv-massrel evaluated independently, with tolerance for the
+    # order of floating-point arithmetic in the analytic expression.
+    assert bounds.minimum_mediator_mass == pytest.approx(15565.034552848421, rel=2e-14)
+    assert bounds.maximum_dark_axial == pytest.approx(0.026771834119694245, rel=2e-14)
+    reference = minimal_h1h2s_bounds(
+        card.mediator_mass, card.quarks.gau, card.dark_axial, electroweak_vev=246e3
+    )
+    assert reference.minimum_mediator_mass == pytest.approx(
+        15550.624939210644, rel=2e-14
+    )
+    assert reference.maximum_dark_axial == pytest.approx(
+        0.026819617952277084, rel=2e-14
+    )
     assert minimal_h1h2s_bounds(2500.0, 0.001, 0.01).within_mass_relation
     assert not minimal_h1h2s_bounds(2500.0, 0.001, 0.001).within_mass_relation
 
@@ -246,6 +342,24 @@ def test_secluded_loop_matches_reference_and_active_neutrino_charges() -> None:
     assert generations[0][4] == pytest.approx(1.323116473027685e-7, rel=2e-12)
     assert card.quark_vector[0] == pytest.approx(-2.0 * card.leptons.gvee / 3.0)
     assert card.quark_vector[1] == pytest.approx(card.leptons.gvee / 3.0)
+    assert card.leptons.gvmumu == _SECLUDED_COUPLING + card.leptons.gvee
+    assert card.leptons.gvtautau == -_SECLUDED_COUPLING + card.leptons.gvee
+    # Match the leading electromagnetic coefficient in the pinned
+    # hypercharge convention. The generic result also has a neutral
+    # current term of relative order M_Z'^2 / M_Z^2.
+    epsilon_gamma = card.photon_kinetic_mixing
+    assert epsilon_gamma is not None
+    converted = UVModelCard.from_charges(
+        **_METADATA,
+        provenance="light electromagnetic mixing conversion",
+        generations=(_ZERO,) * 3,
+        gauge_coupling=_SECLUDED_COUPLING,
+        mediator_mass=card.mediator_mass,
+        kinetic_mixing=-epsilon_gamma / parameters.cos_theta_weak,
+        strict=True,
+    )
+    assert converted.leptons.gvee == pytest.approx(card.leptons.gvee, rel=2e-6)
+    assert converted.quark_vector == pytest.approx(card.quark_vector, rel=2e-6)
 
 
 def test_secluded_threshold_limit_and_card_validation() -> None:
