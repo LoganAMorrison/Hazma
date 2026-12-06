@@ -38,6 +38,10 @@ numpy = "0.29.0"
 # dependency; naming it here lets `src/kernels/` use it without reaching
 # through the PyO3-side crate.
 num-complex = "0.4"
+# Exact anomaly sums must retain arbitrarily small residuals between large
+# cancelling charges. BigRational replaces scale-dependent zero tolerances.
+num-rational = "0.4.2"
+num-traits = "0.2"
 # The special functions the Cython layer cimports from
 # `scipy.special.cython_special` (spence, k1, kn). `spec_math` is a Rust
 # re-implementation of Moshier's cephes — the same lineage scipy's own

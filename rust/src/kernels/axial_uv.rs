@@ -3,8 +3,10 @@
 //! The anomaly sums use gauge-basis charges. The neutral rotation instead
 //! acts on canonically normalized fields and matches physical couplings.
 
-use std::collections::BTreeMap;
 use std::f64::consts::PI;
+
+use num_rational::BigRational;
+use num_traits::{ToPrimitive, Zero};
 
 use crate::quad::{Ier, QuadOpts, quad};
 
@@ -17,191 +19,92 @@ pub type Singlet = [f64; 2];
 
 pub type Matched = ([[f64; 7]; 3], Singlet);
 
-const ANOMALY_WEIGHTS: [[f64; 6]; 6] = [
-    [1.0, 1.5, 1.0 / 6.0, 1.0, 6.0, 6.0],      // Q
-    [-0.5, 0.0, -4.0 / 3.0, -2.0, -3.0, -3.0], // u_R
-    [-0.5, 0.0, -1.0 / 3.0, 1.0, -3.0, -3.0],  // d_R
-    [0.0, 0.5, 0.5, -1.0, 2.0, 2.0],           // L
-    [0.0, 0.0, -1.0, 1.0, -1.0, -1.0],         // e_R
-    [0.0, 0.0, 0.0, 0.0, -1.0, -1.0],          // nu_R
+// Integer numerators with a common denominator of six retain the exact
+// Standard Model hypercharges and fundamental Dynkin index 1/2.
+const ANOMALY_WEIGHTS: [[i32; 6]; 6] = [
+    [6, 9, 1, 6, 36, 36],       // Q
+    [-3, 0, -8, -12, -18, -18], // u_R
+    [-3, 0, -2, 6, -18, -18],   // d_R
+    [0, 3, 3, -6, 12, 12],      // L
+    [0, 0, -6, 6, -6, -6],      // e_R
+    [0, 0, 0, 0, -6, -6],       // nu_R
 ];
 const POWERS: [i32; 6] = [1, 1, 1, 2, 3, 1];
+type ExactGeneration = [BigRational; 6];
 
-/// A residual in units of a local charge scale raised to the column's
-/// degree. Keeping the scale separate delays over/underflow until output.
-#[derive(Clone, Copy, Default)]
-struct Residual {
-    normalized: f64,
-    scale: f64,
+fn rational(value: f64) -> BigRational {
+    // The Python boundary validates finiteness before constructing a card.
+    BigRational::from_float(value).expect("finite gauge charge")
 }
 
-#[derive(Default)]
-struct Accumulator {
-    sum: f64,
-    correction: f64,
-    magnitude: f64,
+fn integer(value: i32) -> BigRational {
+    BigRational::from_integer(value.into())
 }
 
-impl Accumulator {
-    fn add(&mut self, term: f64) {
-        let updated = self.sum + term;
-        // Neumaier compensation preserves a smaller sector between two
-        // cancelling large sectors, regardless of the larger term's sign.
-        self.correction += if self.sum.abs() >= term.abs() {
-            (self.sum - updated) + term
-        } else {
-            (term - updated) + self.sum
-        };
-        self.sum = updated;
-        self.magnitude += term.abs();
-    }
-
-    fn value(&self) -> f64 {
-        self.sum + self.correction
-    }
-}
-
-fn generation_residual(generation: Generation, column: usize) -> Option<Residual> {
-    let scale = generation
-        .iter()
-        .zip(ANOMALY_WEIGHTS)
-        .filter(|(_, weights)| weights[column] != 0.0)
-        .fold(0.0_f64, |max, (charge, _)| max.max(charge.abs()));
-    if scale == 0.0 {
-        return Some(Residual::default());
-    }
-    let mut terms = Accumulator::default();
-    for (charge, weights) in generation.into_iter().zip(ANOMALY_WEIGHTS) {
-        let weight = weights[column];
-        if charge == 0.0 || weight == 0.0 {
-            continue;
-        }
-        let term = weight * (charge / scale).powi(POWERS[column]);
-        if term == 0.0 {
-            return None;
-        }
-        terms.add(term);
-    }
-    let normalized = terms.value();
-    // The SM charge assignments contain rounded fractions. Assess their
-    // cancellation within each generation and coefficient, so the tolerance
-    // never includes a larger independent sector.
-    if normalized.abs() <= 6.0 * f64::EPSILON * terms.magnitude {
-        Some(Residual::default())
-    } else {
-        Some(Residual { normalized, scale })
-    }
-}
-
-fn unmatched_singlets(singlets: &[Singlet]) -> [Vec<f64>; 2] {
-    // Both singlet columns have odd degree. Tally the signed multiplicity
-    // of each exact magnitude before powering or choosing a scale.
-    // Positive f64 bit patterns sort in numerical order.
-    let mut multiplicities = BTreeMap::<u64, isize>::new();
-    for &[left, right] in singlets {
-        for (charge, chirality) in [(left, 1), (right, -1)] {
-            if charge != 0.0 {
-                let sign = if charge.is_sign_negative() { -1 } else { 1 };
-                *multiplicities.entry(charge.abs().to_bits()).or_default() += chirality * sign;
+fn exact_anomalies(generations: &[ExactGeneration; 3], singlets: &[Singlet]) -> [Option<f64>; 6] {
+    let singlets: Vec<_> = singlets.iter().map(|row| row.map(rational)).collect();
+    std::array::from_fn(|column| {
+        let mut sum = BigRational::zero();
+        for generation in generations {
+            for (charge, weights) in generation.iter().zip(ANOMALY_WEIGHTS) {
+                if weights[column] != 0 {
+                    sum += charge.pow(POWERS[column]) * integer(weights[column]) / integer(6);
+                }
             }
         }
-    }
-    let mut charges = [Vec::new(), Vec::new()];
-    for (bits, count) in multiplicities.into_iter().rev() {
-        charges[usize::from(count < 0)].extend(std::iter::repeat_n(
-            f64::from_bits(bits),
-            count.unsigned_abs(),
-        ));
-    }
-    charges
-}
-
-fn singlet_residual(charges: &[Vec<f64>; 2], power: i32) -> Option<Residual> {
-    let [positive, negative] = charges;
-    let count = positive.len().max(negative.len());
-    if count == 0 {
-        return Some(Residual::default());
-    }
-    let scale = positive
-        .first()
-        .copied()
-        .unwrap_or_default()
-        .max(negative.first().copied().unwrap_or_default());
-    let mut terms = Accumulator::default();
-    for i in 0..count {
-        let left = positive.get(i).copied().unwrap_or_default();
-        let right = negative.get(i).copied().unwrap_or_default();
-        // Match opposite terms in descending magnitude. Factoring
-        // a³ - b³ preserves the difference of nearly equal charges.
-        let delta = (left - right) / scale;
-        let term = if power == 3 {
-            let a = left / scale;
-            let b = right / scale;
-            delta * (a * a + a * b + b * b)
-        } else {
-            delta
-        };
-        if term == 0.0 {
-            return None;
+        if column >= 4 {
+            for [left, right] in &singlets {
+                sum += left.pow(POWERS[column]) - right.pow(POWERS[column]);
+            }
         }
-        terms.add(term);
-    }
-    let normalized = terms.value();
-    if normalized != 0.0 && normalized.abs() <= count as f64 * f64::EPSILON * terms.magnitude {
-        // A residual below the accumulation error is unresolved.
-        return None;
-    }
-    Some(Residual { normalized, scale })
-}
-
-fn combine(sectors: &[Residual], power: i32) -> Option<f64> {
-    let scale = sectors
-        .iter()
-        .filter(|sector| sector.normalized != 0.0)
-        .fold(0.0_f64, |max, sector| max.max(sector.scale));
-    if scale == 0.0 {
-        return Some(0.0);
-    }
-    let mut terms = Accumulator::default();
-    for &Residual {
-        normalized,
-        scale: sector_scale,
-    } in sectors
-    {
-        if normalized == 0.0 {
-            continue;
+        if sum.is_zero() {
+            return Some(0.0);
         }
-        let term = (0..power).fold(normalized, |value, _| value * (sector_scale / scale));
-        if term == 0.0 {
-            return None;
-        }
-        terms.add(term);
-    }
-    let normalized = terms.value();
-    if normalized == 0.0 {
-        return Some(0.0);
-    }
-    let coefficient = (0..power).fold(normalized, |value, _| value * scale);
-    (coefficient.is_finite() && coefficient != 0.0).then_some(coefficient)
+        // Convert only after exact summation. Neither underflow nor overflow
+        // may turn a proven nonzero rational into a certified zero.
+        sum.to_f64()
+            .filter(|value| value.is_finite() && *value != 0.0)
+    })
 }
 
 /// Return (SU3²X, SU2²X, Y²X, YX², X³, grav²X) for all generations,
-/// the dark fermion and its spectators. Right-handed fields enter with
-/// the opposite chirality sign. T(fundamental) = 1/2.
-///
-/// None denotes unresolved arithmetic or a nonzero coefficient outside
-/// the representable range of f64.
+/// the dark fermion and its spectators. Finite input floats are interpreted
+/// as exact binary rationals, with exact Standard Model rational weights.
+/// None denotes a nonzero coefficient outside the representable f64 range.
 pub fn anomalies(generations: &[Generation; 3], singlets: &[Singlet]) -> [Option<f64>; 6] {
-    let charges = unmatched_singlets(singlets);
-    std::array::from_fn(|column| {
-        let [first, second, third] = generations.map(|row| generation_residual(row, column));
-        let dark = if column >= 4 {
-            singlet_residual(&charges, POWERS[column])?
-        } else {
-            Residual::default()
-        };
-        combine(&[first?, second?, third?, dark], POWERS[column])
-    })
+    exact_anomalies(&generations.map(|row| row.map(rational)), singlets)
+}
+
+/// Evaluate the analytic basis 2 z_H Y + z_BL (B-L) before rounding its
+/// derived generation charges. All supplied dark/spectator charges still
+/// enter the exact anomaly sums.
+pub fn hypercharge_anomalies(z_h: f64, z_bl: f64, singlets: &[Singlet]) -> [Option<f64>; 6] {
+    let h = rational(z_h);
+    let bl = rational(z_bl);
+    let row = [
+        (&h + &bl) / integer(3),
+        (integer(4) * &h + &bl) / integer(3),
+        (-integer(2) * &h + &bl) / integer(3),
+        -&h - &bl,
+        -integer(2) * &h - &bl,
+        -bl,
+    ];
+    exact_anomalies(&std::array::from_fn(|_| row.clone()), singlets)
+}
+
+/// Evaluate the exact Yukawa-invariant basis; arbitrary doublet charges
+/// are checked, and are not assumed to be anomaly-free.
+pub fn single_doublet_anomalies(
+    z_q: f64,
+    z_l: f64,
+    z_h: f64,
+    singlets: &[Singlet],
+) -> [Option<f64>; 6] {
+    let q = rational(z_q);
+    let l = rational(z_l);
+    let h = rational(z_h);
+    let row = [q.clone(), &q + &h, q - &h, l.clone(), &l - &h, l + h];
+    exact_anomalies(&std::array::from_fn(|_| row.clone()), singlets)
 }
 
 #[derive(Clone, Copy)]
@@ -435,9 +338,11 @@ mod tests {
     #[test]
     fn hypercharge_and_singlet_pair_anomalies_vanish_at_each_charge_scale() {
         for scale in [1e-150, 1e-8, 1.0, 1e80, 1e150] {
-            let charges = hypercharge_aligned(scale, 2.0 * scale);
             let singlets = [[scale, -2.0 * scale], [-2.0 * scale, scale]];
-            assert_eq!(anomalies(&[charges; 3], &singlets), [Some(0.0); 6]);
+            assert_eq!(
+                hypercharge_anomalies(scale, 2.0 * scale, &singlets),
+                [Some(0.0); 6]
+            );
         }
     }
 

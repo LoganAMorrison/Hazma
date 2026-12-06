@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import FrozenInstanceError
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -100,7 +101,9 @@ def test_anomaly_status_survives_gauge_charge_rescaling(
     assert card.anomaly_report == AnomalyReport(0.0, 0.0, 0.0, 0.0, cubic, 0.0)
     assert not card.anomaly_report.is_anomaly_free
     if cubic is None:
-        assert "Unresolved or unrepresentable coefficients" in str(caught[0].message)
+        assert "Exact nonzero coefficients outside the float range" in str(
+            caught[0].message
+        )
 
     kwargs["spectators"] = ((0.0, scale),)
     canceled = UVModelCard.from_charges(**kwargs, strict=True)
@@ -150,7 +153,13 @@ def test_visible_cubic_anomaly_survives_reversed_dark_pair() -> None:
             UVModelCard.from_charges(**kwargs, **options, strict=True)
         with pytest.warns(UserWarning, match="Anomalous U"):
             card = UVModelCard.from_charges(**kwargs, **options)
-        assert card.anomaly_report == AnomalyReport(0.0, 0.0, 0.0, 0.0, 12.0, 0.0)
+        expected_cubic = 12.0
+        assert card.anomaly_report.x_x_x == expected_cubic
+        assert card.anomaly_report.gravity_x == 0.0
+        # Binary 1/3 is slightly below exact 1/3. The supplied values have
+        # tiny SU(2) and Y²X residuals as well as the pinned cubic +12.
+        expected = _exact_anomalies(tuple(gen._row() for gen in generations), ())
+        assert card.anomaly_report == AnomalyReport(*expected)
 
 
 def test_distinct_generations_build_with_width_override_and_keep_rcht_guard() -> None:
@@ -262,8 +271,8 @@ def test_near_degenerate_mixing_approaches_the_z_limit() -> None:
 def test_single_doublet_suppresses_axial_couplings_at_small_mass() -> None:
     kwargs = {
         **_METADATA,
-        "quark_doublet_charge": 0.2,
-        "lepton_doublet_charge": -0.6,
+        "quark_doublet_charge": 0.25,
+        "lepton_doublet_charge": -0.75,
         "higgs_charge": 1.0,
         "gauge_coupling": 0.001,
         "kinetic_mixing": 1e-4,
@@ -408,3 +417,154 @@ def test_secluded_card_builds_model_with_reference_branching_fraction() -> None:
     assert widths["e e"] / widths["total"] == pytest.approx(
         1.9828024975557247e-5, rel=7e-5
     )
+
+
+def _exact_anomalies(
+    rows: tuple[tuple[float, ...], ...], singlets: tuple[tuple[float, float], ...]
+) -> tuple[float | None, ...]:
+    """Independent all-left-handed Weyl sum, including SM multiplicities."""
+    # (multiplicity, hypercharge, SU3 index, SU2 index, chirality).
+    fields = (
+        (6, Fraction(1, 6), 1, Fraction(3, 2), 1),
+        (3, Fraction(2, 3), Fraction(1, 2), 0, -1),
+        (3, Fraction(-1, 3), Fraction(1, 2), 0, -1),
+        (2, Fraction(-1, 2), 0, Fraction(1, 2), 1),
+        (1, -1, 0, 0, -1),
+        (1, 0, 0, 0, -1),
+    )
+    sums = [Fraction(0) for _ in range(6)]
+    for row in rows:
+        for value, (count, y, su3, su2, sign) in zip(row, fields, strict=True):
+            x = Fraction(value)
+            terms = (
+                su3 * x,
+                su2 * x,
+                count * y**2 * x,
+                count * y * x**2,
+                count * x**3,
+                count * x,
+            )
+            for column, term in enumerate(terms):
+                sums[column] += sign * term
+    for left, right in singlets:
+        sums[4] += Fraction(left) ** 3 - Fraction(right) ** 3
+        sums[5] += Fraction(left) - Fraction(right)
+    converted = []
+    for value in sums:
+        try:
+            result = float(value)
+        except OverflowError:
+            result = math.inf
+        converted.append(
+            result if math.isfinite(result) and (result != 0.0 or value == 0) else None
+        )
+    return tuple(converted)
+
+
+def test_anomalies_match_exact_weyl_sum_on_heterogeneous_inputs() -> None:
+    rng = np.random.default_rng(1212)
+    for index in range(256):
+        # Include non-dyadic decimal inputs, subnormal charges and cubes
+        # beyond f64 range. Fraction(float) preserves each supplied bit.
+        scales = np.array([1.0, 0.1, 1e-150, 1e150, 1e-310, 1e6])
+        rows = rng.integers(-8, 9, size=(3, 6)) * rng.choice(scales, size=(3, 6))
+        singlets = [(float(index % 5), 0.3), (1e150, -1e150), (-1e150, 1e150)]
+        rng.shuffle(singlets)
+        observed = _uv.uv_anomalies(rows.tolist(), singlets)
+        expected = _exact_anomalies(tuple(map(tuple, rows)), tuple(singlets))
+        # Both paths round an exact rational once to nearest binary64.
+        assert tuple(observed) == expected
+
+
+@pytest.mark.parametrize("scale", [1e-150, 1.0, 1e150])
+def test_small_intrageneration_cubic_residual_is_never_certified_zero(
+    scale: float,
+) -> None:
+    rows = tuple(
+        GenerationCharges(1e6, 4e6, -2e6, -3e6, -6e6, nu * scale)
+        for nu in (1.0, 1.0, -2.0)
+    )
+    kwargs = {
+        **_METADATA,
+        "provenance": "intrageneration hierarchy",
+        "generations": rows,
+        "gauge_coupling": 1e-155,
+        "mediator_mass": 75.0,
+    }
+    expected = _exact_anomalies(tuple(row._row() for row in rows), ())
+    message = "Anomalous U" if scale == 1.0 else "cancellation could not be verified"
+    with pytest.raises(ValueError, match=message):
+        UVModelCard.from_charges(**kwargs, strict=True)
+    with pytest.warns(UserWarning, match=message):
+        card = UVModelCard.from_charges(**kwargs)
+    assert card.anomaly_report == AnomalyReport(*expected)
+    assert card.anomaly_report.x_x_x == (6.0 if scale == 1.0 else None)
+    assert not card.anomaly_report.is_anomaly_free
+
+
+@pytest.mark.parametrize("singlet_case", [False, True])
+def test_rounded_decimal_identity_reports_the_supplied_binary_residual(
+    singlet_case: bool,
+) -> None:
+    rows = tuple(GenerationCharges(0.0, 0.0, 0.0, z, z, z) for z in (0.1, 0.2, -0.3))
+    singlets = ((0.3, 0.0), (0.0, 0.2), (0.0, 0.1)) if singlet_case else ()
+    if singlet_case:
+        rows = (_ZERO,) * 3
+    kwargs = {
+        **_METADATA,
+        "provenance": "rounded decimal identity",
+        "generations": rows,
+        "gauge_coupling": 0.1,
+        "mediator_mass": 75.0,
+        "spectators": singlets,
+    }
+    expected = _exact_anomalies(tuple(row._row() for row in rows), singlets)
+    with pytest.raises(ValueError, match="supplied binary"):
+        UVModelCard.from_charges(**kwargs, strict=True)
+    with pytest.warns(UserWarning, match="supplied binary"):
+        card = UVModelCard.from_charges(**kwargs)
+    assert card.anomaly_report == AnomalyReport(*expected)
+    assert not card.anomaly_report.is_anomaly_free
+    if singlet_case:
+        assert card.anomaly_report.gravity_x == -(2.0**-55)
+    else:
+        assert card.anomaly_report.su2_su2_x == 2.0**-56
+
+
+@pytest.mark.parametrize(
+    ("h", "bl"), [(0.1, 0.3), (0.7, -0.2), (1e6, 0.1), (1e-150, 0.3), (0.1, 1e150)]
+)
+def test_named_hypercharge_basis_cancels_before_rounding(h: float, bl: float) -> None:
+    card = UVModelCard.hypercharge_aligned(
+        **_METADATA,
+        gauge_coupling=1e-155,
+        mediator_mass=75.0,
+        dark_axial=0.1,
+        dark_vector=0.3,
+        higgs_charge=h,
+        b_minus_l_charge=bl,
+    )
+    assert card.anomaly_report == AnomalyReport(*(0.0,) * 6)
+    # The analytic visible basis does not exempt an unmatched dark sector.
+    result = _uv.uv_anomalies([[0.0] * 6] * 3, [(1.0, 0.0)], hypercharge_basis=(h, bl))
+    assert tuple(result) == (0.0, 0.0, 0.0, 0.0, 1.0, 1.0)
+
+
+def test_single_doublet_basis_checks_arbitrary_and_spectator_charges() -> None:
+    kwargs = {
+        **_METADATA,
+        "quark_doublet_charge": 0.25,
+        "lepton_doublet_charge": -0.75,
+        "higgs_charge": 0.1,
+        "gauge_coupling": 0.1,
+        "mediator_mass": 75.0,
+        "strict": True,
+    }
+    with pytest.warns(UserWarning, match="single Higgs doublet"):
+        card = UVModelCard.single_doublet(**kwargs)
+    assert card.anomaly_report.is_anomaly_free
+    with pytest.raises(ValueError, match="Anomalous U"):
+        UVModelCard.single_doublet(**kwargs, dark_charges=(1.0, 0.0))
+    kwargs["lepton_doublet_charge"] = 0.0
+    with pytest.raises(ValueError, match="Anomalous U"):
+        UVModelCard.single_doublet(**kwargs)

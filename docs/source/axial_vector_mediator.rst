@@ -222,10 +222,16 @@ charges and checks that both members of each doublet share their left charge.
 The anomaly report uses the unrotated charges, subtracts right-handed
 fermions, and includes the chiral dark fermion and any declared spectators.
 An anomalous assignment emits a warning, or raises with ``strict=True``.
-The cancellation test uses normalized charges within each sector and
-removes exact singlet cancellations before summation. A coefficient
-that cannot be represented or whose cancellation is unresolved is
-reported as ``None`` and prevents an anomaly-free verdict.
+Anomaly sums use exact rational arithmetic on the supplied binary floats,
+with exact Standard Model hypercharges. Only an exactly zero sum certifies
+cancellation. For example, generic lepton charges ``0.1, 0.2, -0.3`` leave
+a small nonzero residual because those binary floats do not sum to zero;
+strict mode rejects the supplied values, without making a claim about the
+intended decimal identity. Named constructors evaluate their stated analytic
+charge basis before rounding derived charges, while still checking every
+dark and spectator charge. A nonzero exact coefficient that overflows or
+rounds to zero in binary64 is reported as ``None`` and prevents an
+anomaly-free verdict.
 Right-handed neutrinos enter the UV anomaly sum. The low-energy model
 takes only the active left-handed neutrino coupling.
 

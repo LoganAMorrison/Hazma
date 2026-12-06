@@ -20,7 +20,11 @@ user-facing change even when no signature did.
 - **UV model cards for `AxialVectorMediator`.** `UVModelCard` matches generic
   chiral U(1)' charges, a single Higgs doublet, the hypercharge-aligned type-I
   two-doublet assignment, and the secluded L-mu minus L-tau portal. The
-  cards report gauge and gravitational anomaly coefficients and can build
+  cards report gauge and gravitational anomaly coefficients using exact
+  rational sums of supplied binary charges, retaining small residuals even
+  between arbitrarily large cancelling sectors. Rounded decimal identities
+  can therefore have nonzero residuals; named cards preserve their analytic
+  charge basis. The cards can build
   the low-energy model with their matched couplings. The minimal H1H2S
   mass relation is reported separately. The secluded card evaluates the
   real photon loop at the mediator pole below dimuon threshold.

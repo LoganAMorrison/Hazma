@@ -97,12 +97,14 @@ class AnomalyReport:
     su3_su3_x, su2_su2_x, y_y_x, y_x_x, x_x_x, gravity_x : float or None
         Anomalies in the all-left-handed convention, using fundamental
         Dynkin index 1/2 and Standard Model hypercharges. The anomaly
-        calculation evaluates rounded Standard Model charges within each
-        generation and cancels equal and opposite singlet contributions
-        before summation. ``None`` marks a coefficient outside the
-        floating-point range or a residual whose cancellation is
-        numerically unresolved. Both cases prevent certification of
-        anomaly cancellation.
+        calculation uses exact rational arithmetic on the supplied binary
+        floats and exact Standard Model weights. Only an exactly zero sum
+        certifies cancellation. Rounded decimal inputs can leave a tiny
+        residual even when an intended analytic identity cancels. Named
+        constructors evaluate their analytic charge basis before rounding
+        derived charges, and still include all dark and spectator inputs.
+        ``None`` marks an exact nonzero coefficient outside the nonzero
+        finite floating-point range; it never certifies cancellation.
     """
 
     su3_su3_x: float | None
@@ -185,26 +187,38 @@ def minimal_h1h2s_bounds(
     )
 
 
-def _anomaly_report(
+def _anomaly_report(  # noqa: PLR0913 - generic rows or a named analytic charge basis
     rows: tuple[tuple[float, ...], ...],
     dark: _Singlet,
     spectators: tuple[_Singlet, ...],
     strict: bool,
+    *,
+    hypercharge_basis: tuple[float, float] | None = None,
+    single_doublet_basis: tuple[float, float, float] | None = None,
 ) -> AnomalyReport:
     if not isinstance(strict, bool):
         raise ValueError("strict must be a boolean.")
-    report = AnomalyReport(*_uv.uv_anomalies(rows, (dark, *spectators)))
+    report = AnomalyReport(
+        *_uv.uv_anomalies(
+            rows,
+            (dark, *spectators),
+            hypercharge_basis=hypercharge_basis,
+            single_doublet_basis=single_doublet_basis,
+        )
+    )
     if report.is_anomaly_free:
         return report
     coefficients = tuple(getattr(report, field.name) for field in fields(report))
     issue = (
-        "Anomalous U(1)' charge assignment"
+        "Anomalous U(1)' charge assignment for the supplied binary values"
         if any(value is not None and value != 0.0 for value in coefficients)
         else "U(1)' anomaly cancellation could not be verified"
     )
     message = f"{issue}: {report!r}."
     if None in coefficients:
-        message += " Unresolved or unrepresentable coefficients are shown as None."
+        message += (
+            " Exact nonzero coefficients outside the float range are shown as None."
+        )
     if strict:
         raise ValueError(message)
     warnings.warn(message, UserWarning, stacklevel=4)
@@ -266,6 +280,8 @@ def _charge_card(  # noqa: PLR0913 - matching and anomaly inputs describe distin
     mediator_mass: float,
     strict: bool,
     single_doublet: bool = False,
+    hypercharge_basis: tuple[float, float] | None = None,
+    single_doublet_basis: tuple[float, float, float] | None = None,
 ) -> UVModelCard:
     if len(generations) != _SM_GENERATIONS or any(
         not isinstance(gen, GenerationCharges) for gen in generations
@@ -282,7 +298,14 @@ def _charge_card(  # noqa: PLR0913 - matching and anomaly inputs describe distin
         raise ValueError("kinetic_mixing must have magnitude below one.")
     if mass >= parameters.zboson_mass:
         raise ValueError("mediator_mass must be below the unmixed Z mass.")
-    report = _anomaly_report(rows, dark, spectators, strict)
+    report = _anomaly_report(
+        rows,
+        dark,
+        spectators,
+        strict,
+        hypercharge_basis=hypercharge_basis,
+        single_doublet_basis=single_doublet_basis,
+    )
     matched = _uv.uv_match_neutral(
         rows,
         dark,
@@ -386,6 +409,8 @@ class UVModelCard:
         ----------
         generations : tuple of GenerationCharges
             Exactly three gauge-basis charge rows in generation order.
+            Each supplied float is treated as an exact binary rational for
+            the anomaly sum; rounded analytic identities may not cancel.
         gauge_coupling : float
             Positive dimensionless U(1)' coupling.
         mediator_mass : float
@@ -406,7 +431,9 @@ class UVModelCard:
         doublet_average : float
             Dimensionless VEV-squared-weighted doublet gauge charge.
         strict : bool
-            Raise for uncanceled anomalies. The default emits a warning.
+            Raise for nonzero anomaly sums of the supplied binary inputs,
+            including coefficients outside the float range. The default
+            emits a warning; no tolerance certifies cancellation.
 
         Returns
         -------
@@ -477,6 +504,7 @@ class UVModelCard:
             mediator_mass=mediator_mass,
             strict=strict,
             single_doublet=True,
+            single_doublet_basis=(zq, zl, zh),
         )
         warnings.warn(
             "A single Higgs doublet suppresses the light mediator's visible axial "
@@ -536,6 +564,7 @@ class UVModelCard:
             doublet_average=0.0,
             mediator_mass=mediator_mass,
             strict=True,
+            hypercharge_basis=(z_h, z_bl),
         )
 
     @staticmethod

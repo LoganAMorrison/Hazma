@@ -120,8 +120,8 @@ After Task 9 the path-scoped preflight passed with `3026 passed, 16 skipped,
 the `deposition` and `box_edges` Rust unit tests number 5. The literal
 commands are in `task-9-observation-adapters.md`.
 
-Task 12's full preflight after review fixes passed with `3058 passed, 16
-skipped, 4 warnings, 127 subtests passed`. The rebuilt extension passed all 16
+Task 12's full preflight after review fixes passed with `3070 passed, 16
+skipped, 4 warnings, 127 subtests passed`. The rebuilt extension passed all 28
 focused UV tests. The commands and numerical results are in `task-12-uv-model-
 cards.md`.
 
@@ -136,6 +136,11 @@ e⁺ counts sum to `1 − 5.4e-8`, while 353 bins of 0.2 MeV sum to one within
 sums at threshold.
 
 ## Handoff to next task
+
+Task 12 anomaly checks now use exact rational sums; generic rounded decimal
+identities can leave a residual and strict mode rejects those supplied
+values. Named cards preserve their analytic charge basis. Do not introduce
+a tolerance into zero certification.
 
 Task 13 can consolidate validity and domain guards for the channels
 from Tasks 5 and 11. Task 10 is optional and moves to follow-on work at

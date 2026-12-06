@@ -6,8 +6,31 @@ use pyo3::prelude::*;
 use crate::kernels::axial_uv::{self, Generation, Matched, NeutralInput, Singlet};
 
 #[pyfunction]
-fn uv_anomalies(generations: [Generation; 3], singlets: Vec<Singlet>) -> [Option<f64>; 6] {
-    axial_uv::anomalies(&generations, &singlets)
+#[pyo3(signature = (generations, singlets, *, hypercharge_basis=None, single_doublet_basis=None))]
+fn uv_anomalies(
+    generations: [Generation; 3],
+    singlets: Vec<Singlet>,
+    hypercharge_basis: Option<[f64; 2]>,
+    single_doublet_basis: Option<[f64; 3]>,
+) -> PyResult<[Option<f64>; 6]> {
+    if !generations
+        .iter()
+        .flatten()
+        .chain(singlets.iter().flatten())
+        .chain(hypercharge_basis.iter().flatten())
+        .chain(single_doublet_basis.iter().flatten())
+        .all(|value| value.is_finite())
+    {
+        return Err(PyValueError::new_err("Gauge charges must be finite."));
+    }
+    match (hypercharge_basis, single_doublet_basis) {
+        (Some([h, bl]), None) => Ok(axial_uv::hypercharge_anomalies(h, bl, &singlets)),
+        (None, Some([q, l, h])) => Ok(axial_uv::single_doublet_anomalies(q, l, h, &singlets)),
+        (None, None) => Ok(axial_uv::anomalies(&generations, &singlets)),
+        _ => Err(PyValueError::new_err(
+            "Supply only one analytic charge basis.",
+        )),
+    }
 }
 
 #[pyfunction]

@@ -19,7 +19,8 @@ secluded completions onto the axial-vector mediator's low-energy couplings.
   the reversed dark Dirac spectator. Only left-handed neutrinos enter the
   low-energy model.
 - The minimal phase-locking mass relation gives the cited 15.55 GeV / 0.0268
-  bounds. The relation is separate from the anomaly report.
+  bounds with a 246 GeV VEV (15.565 GeV with Hazma's default VEV). The
+  relation is separate from the anomaly report.
 - The secluded real one-loop matching below dimuon threshold reproduces the
   pinned electron coupling when given the reference inputs.
 - The editable extension is rebuilt with test probes. Public-impact and
@@ -39,19 +40,31 @@ secluded completions onto the axial-vector mediator's low-energy couplings.
   convention. SM-singlet spectators contribute to the cubic and gravitational
   coefficients. The generic input can be supplied as charges or constructed
   from generation-level vector and axial charges.
-- Cancellation uses a separate local scale for each anomaly and Standard
-  Model generation. Equal and opposite singlet contributions cancel before
-  they can determine a scale or tolerance. Factored odd-power differences
-  and compensated sums retain the independent residuals. The report uses
-  `None` for unresolved or unrepresentable arithmetic, which prevents
-  an anomaly-free verdict.
-- With or without a neutral vectorlike spectator of charge 1e6, the
-  anomalous dark example has cubic residual -6 and zero gravitational
-  residual. The visible example likewise keeps its cubic +12 and zero
-  gravitational residual after adding a reversed dark pair with charges
-  of magnitude 1e6. Default mode warns and strict mode rejects both
-  assignments, including either order of the spectators. Uniform charge
-  scales 1e-150, 1 and 1e150 also preserve the verdict.
+- Cancellation uses exact rational sums of the supplied binary floats and
+  exact Standard Model hypercharges. Only exact zero certifies cancellation.
+  A nonzero coefficient that overflows or rounds to zero as binary64 is
+  reported as `None` and prevents an anomaly-free verdict. Generic rounded
+  decimal identities such as `0.1 + 0.2 - 0.3` are nonzero for the supplied
+  inputs; strict mode rejects those residuals without judging an intended
+  analytic identity. Named constructors evaluate their analytic charge basis
+  before rounding the derived charges and still sum every dark/spectator
+  input. Arbitrary single-doublet charges are never presumed anomaly-free.
+- The rational implementation uses `num-rational` 0.4.2 and its
+  `num-bigint` 0.4.8 dependency (both MIT OR Apache-2.0); `num-traits`
+  0.2.19 and `num-integer` 0.1.46 were already dependencies. Inspection of
+  `BigRational::from_float` confirms exact mantissa/exponent conversion;
+  `to_f64` divides the arbitrary-size numerator and denominator before
+  rounding. Hazma rejects nonfinite inputs and filters overflow/underflow
+  on output. This removes the previous scale-dependent tolerance and
+  compensated-sum machinery. The lockfile records the audited versions.
+- The neutral-spectator example retains cubic -6 with zero gravitational
+  residual in either spectator order. The reversed dark-pair example
+  retains cubic +12; its rounded one-third inputs additionally produce
+  tiny nonzero SU(2) and Y²X residuals, now reported faithfully. Three rows
+  `(1e6, 4e6, -2e6, -3e6, -6e6, nu)` with `nu = (1, 1, -2)` retain cubic
+  +6 and five exact zeros. Large and small neutrino scales, uniform charge
+  scales 1e-150 through 1e150, and subnormal input charges cannot turn a
+  nonzero rational into a certified zero.
 - Exact neutral matching selects the lighter massive eigenstate with positive
   projection onto the new gauge boson. It takes its physical mass below the
   unmixed Z mass and the VEV-weighted doublet charge. This inputs a scalar
@@ -85,22 +98,35 @@ secluded completions onto the axial-vector mediator's low-energy couplings.
 - Build the worktree extension with
   `uv pip install -e . --config-setting 'build-args=--features test-probes'`
   and check the imported paths for both `hazma` and `hazma._core`.
-- The rebuilt extension gave `16 passed in 0.43s` with
+- The rebuilt extension gave `28 passed in 1.54s` with
   `pytest -n 0 -q test/axial_vector_mediator/test_uv.py`. Coverage
   includes the charge-hierarchy and rescaling reproductions, the signed
   light-limit mixing conversion, the non-identical generation handoff,
   and the unchanged RChT guard with or without a propagator width.
-- An independent exact-rational oracle agreed on all 1,536 coefficients
-  across 256 distinct charge assignments with shuffled, exactly
-  canceling heavy spectators.
+- The committed independent `Fraction` Weyl-sum oracle compares all 1,536
+  coefficients across 256 heterogeneous assignments, including decimal
+  inputs, subnormal charges, overflowing cubes and shuffled heavy pairs.
 - The three focused Rust UV tests passed. They cover the zero-momentum
   loop, aligned-charge cancellation and cubic residuals outside the
   floating-point range.
-- After review fixes, full preflight returned `RESULT: PASS` with:
-  `3058 passed, 16 skipped, 4 warnings, 127 subtests passed in 100.07s
-  (0:01:40)`.
+- The full suite after exact summation gave `3070 passed, 16 skipped,
+  4 warnings, 127 subtests passed in 55.73s`. The first preflight reported
+  four new Python lint findings, all corrected before the final gate.
+  The final rerun returned `RESULT: PASS`, with `3070 passed, 16 skipped,
+  4 warnings, 127 subtests passed in 68.30s (0:01:08)`. Exact command:
+
+  ```sh
+  scripts/agents/preflight.sh --paths 'hazma/axial_vector_mediator test/axial_vector_mediator' --md 'CHANGELOG.md projects/visible-axial-spectra/task-notes/task-12-uv-model-cards.md projects/visible-axial-spectra/task-notes/README.md'
+  ```
+
+  Black, isort delta, Ruff delta, cargo fmt, clippy, cargo test, pytest,
+  import, markdownlint and forbidden-token gates all passed. Version bump
+  was skipped because this is not a project-closing PR.
 
 ## Performance
+
+Historical measurements before exact rational anomaly summation; the
+anomaly timing below does not describe the current implementation.
 
 Median of five runs of 3000 scalar calls with identical prepared inputs,
 reported in microseconds per call on the development worktree. The Rust
@@ -114,6 +140,12 @@ eigensystem, explicit Python charge and mass formulas, and SciPy quadrature.
 | Minimal phase-locking bounds | 0.058 | 0.126 |
 | Secluded photon loop and visible couplings | 0.513 | 4.017 |
 | Four gauge-charge conversions | 0.365 | 0.397 |
+
+The exact-sum implementation measured 85.195 us/call for generic dyadic
+rows, 431.109 us/call for the non-dyadic hypercharge basis `(0.1, 0.3)`,
+and 145.518 us/call for the within-generation +6 hierarchy (median of
+five 1000-call runs, including PyO3 conversion). This cost is paid during
+card construction; matched spectrum evaluation is unchanged.
 
 ## Public impact
 
@@ -134,7 +166,7 @@ The following dispositions condense the command output.
 - The hidden-aware stale-phrase sweep found Task 11's historical Task 12
   handoff (KEPT). The live task table and next-task handoff use the
   shipped card API (EDITED).
-- The focused suite has 16 tests. The impact script rechecks the recorded
+- The focused suite has 28 tests. The impact script rechecks the recorded
   164 outputs. Eq. `uv-massrel` and the two loop-input evaluations
   reproduce the numerical claims above.
 
@@ -147,6 +179,10 @@ The following dispositions condense the command output.
 | Rebuild, complete suite and impact audit | Integrated preflight and public-impact check above |
 
 ## Handoff to next task
+
+Anomaly consumers must retain `None` as non-cancellation and must not add
+a floating tolerance to `is_anomaly_free`. Generic charges denote exact
+supplied binary values; analytic identities belong in named constructors.
 
 For the pair-production and closing benchmark tasks, use
 `UVModelCard.secluded_lmu_ltau` with mediator mass 75 MeV, visible coupling
