@@ -91,6 +91,7 @@ pub mod axial_radiation;
 pub mod axial_rates;
 pub mod axial_tensors;
 pub mod axial_three_pi;
+pub mod axial_uv;
 pub mod axial_yields;
 pub mod deposition;
 pub mod mediator_decay_positron;

@@ -1,15 +1,17 @@
 //! `hazma._core.axial_vector_mediator` — rates, rest-frame yields,
 //! polarized decay cascades, resolved radiative photons and the CMB
-//! deposition of the cascades of the axial-vector mediator model.
+//! cascade deposition and UV charge matching for the axial-vector mediator.
 //!
 //! Registration only: the math is in [`crate::kernels::axial_rates`],
 //! [`crate::kernels::axial_yields`],
 //! [`crate::kernels::polarized_cascade`],
 //! [`crate::kernels::axial_radiation`] and
-//! [`crate::kernels::deposition`]. The caller is
+//! [`crate::kernels::deposition`]. The array callers are in
 //! `hazma/axial_vector_mediator/_model.py`, which validates every argument
 //! and flattens it, so each entry point takes flat batches of equal length
 //! and returns one value per sample, or per bin between consecutive edges.
+
+mod uv;
 
 use numpy::{IntoPyArray, PyArray1, PyArray2, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
@@ -601,5 +603,5 @@ pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(pair_radiation_cascade, module)?)?;
     module.add_function(wrap_pyfunction!(sigma_v, module)?)?;
     module.add_function(wrap_pyfunction!(cross_section, module)?)?;
-    Ok(())
+    uv::register(module)
 }
