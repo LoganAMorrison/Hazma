@@ -335,9 +335,11 @@ kappa_A = 0.1539, beta = 0.9408).
 
 The new channels supply rates, widths, thresholds and primary lines
 where applicable. The eta-pion functions return the declared pole and
-box contributions. Inclusive annihilation rates and widths require the
-active isoscalar axial transverse sector above the corresponding
-thresholds. ChPT vector extrapolations above 600 MeV warn within the
+box contributions. The RChT charged three-pion function gives the omega
+and axial currents. Inclusive annihilation rates and computed widths
+require the isoscalar axial eta-pion transverse sector and the RChT
+strange-vector three-pion current when the relevant thresholds and
+sources are open. ChPT vector extrapolations above 600 MeV warn within the
 hard channel ceilings. Existing yield kernels cover the lepton, photon, and
 supported three-pion histories. Cascade and limit calls raise when an
 open channel requires a decay kernel that is unavailable. Task 16 records

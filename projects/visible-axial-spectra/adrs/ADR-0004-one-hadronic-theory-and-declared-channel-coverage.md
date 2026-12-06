@@ -45,9 +45,11 @@ while the hypercharge-aligned benchmark has both.
   and `annihilation_sigma_v` raise when a missing contribution opens at a
   physical energy, `e_cm >= 2 mx`. Task 14 supplies `v v` above `2 M`.
   An active isoscalar axial source also needs the transverse eta-pion
-  contributions. The individual eta-pion functions still give the declared
-  pole and box components. Computed decay widths and cascade weights
-  require the missing transverse current above threshold.
+  contributions. The individual eta-pion functions give the declared
+  pole and box components. RChT gives the omega and axial charged
+  three-pion currents. A strange vector source needs the physical phi
+  contribution above the charged three-pion threshold. Computed decay
+  widths and cascade weights also require these open transverse currents.
   Decay and limit adapters require a corresponding yield kernel for
   every channel with a positive contribution. Photon-line queries also
   support the primary photon of each radiative meson channel.

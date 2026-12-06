@@ -53,15 +53,19 @@ the coherent :math:`\eta,\eta'` longitudinal residues. The charged mode also
 has a transverse box-anomaly term. These individual eta-pion rates give
 the declared contributions. When an isoscalar axial source opens the
 unmodeled transverse :math:`\eta\pi\pi` contributions, annihilation
-totals and computed widths raise. An explicit ``width`` supplies the
-propagator width. Partial widths and decay branching fractions still
-require the transverse currents. Annihilation totals also raise while
-the mediator-pair channel is open.
+totals and computed widths raise. The RChT charged three-pion
+calculation gives the omega and axial currents. The physical phi also
+feeds this final state, so an active strange vector coupling makes
+totals and computed widths undefined above its three-pion threshold.
+An explicit ``width`` supplies the propagator width. Partial widths and
+decay branching fractions still require the full transverse currents.
+Annihilation totals also raise while the mediator-pair channel is open.
 
-Each active source has its own energy range. The chiral axial three-pion
-source uses three neutral-pion masses at threshold and goes up to 600 MeV.
-The resonance axial calculation uses physical pion masses and goes up to
-1600 MeV. The vector charged-pion pair rate goes up to 1000 MeV. The vector
+Each active source has its own energy range. The chiral axial
+three-pion currents and the chiral vector charged three-pion box use
+three neutral-pion masses at threshold. The chiral axial currents go up
+to 600 MeV. The resonance calculation uses the physical pion masses,
+with the axial currents evaluated through 1600 MeV. The vector charged-pion pair rate goes up to 1000 MeV. The vector
 charged three-pion and pseudoscalar-photon rates go up to 1100 MeV. The kaon
 and :math:`\eta\pi\pi` rates are evaluated through 1600 MeV. Those
 ceilings bound the evaluations. Active ChPT vector point-current results

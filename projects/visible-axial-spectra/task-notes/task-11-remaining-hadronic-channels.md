@@ -44,7 +44,9 @@ declared ChPT or resonance theory.
 - The pure ChPT three-pion axial profiles retain their exact-isospin
   kinematics and existing 600 MeV support. The resonance profile uses
   physical pion masses, the neutral pion pole for three neutral pions and
-  the omega vector source in the pinned HLS three-pion amplitude.
+  the omega vector source in the pinned HLS three-pion amplitude. The
+  ChPT charged three-pion vector box shares its common-mass threshold
+  with the ChPT axial calculation.
 - Direct meson-photon line queries count one primary photon. Continuum,
   resolved-photon and cascade calls raise for a contributing charged pion
   or kaon pair, pseudoscalar-photon state, or eta plus two pions. Charged
@@ -52,9 +54,12 @@ declared ChPT or resonance theory.
   contribution. The three-neutral-pion yield retains its photon box.
 - An active isoscalar axial source above either eta-pion threshold blocks
   inclusive annihilation rates and computed widths. The per-channel rates
-  expose the declared pole and box components. An explicit propagator
-  width permits model construction. Cascade weights still require the
-  full set of open transverse currents.
+  expose the declared pole and box components. The RChT charged
+  three-pion rate gives the omega and axial currents. The physical phi
+  also feeds this final state, so a strange vector source above its
+  charged three-pion threshold blocks totals and computed widths.
+  An explicit propagator width permits model construction. Cascade
+  weights still require the full set of open transverse currents.
 - The matched point-current comparison uses the legacy MeV vector model.
   The maintained GeV vector model uses separate empirical form-factor
   fits. The historical neutral-pion photon cross-section prefactor
@@ -145,6 +150,22 @@ bit for bit (maximum absolute difference 0.0).
   comparison found all 164 saved outputs unchanged, with maximum absolute
   difference `0.0`. The captured records are `task-11-preflight-r2.log`
   and `task-11-public-impact-r2.json`.
+
+- The final review-response regressions fail on the prior head for four
+  cases. The missing RChT strange-vector contribution was unchecked at
+  1019.461 MeV and one ULP above the charged three-pion opening. Both
+  ChPT kaon directions retained a spurious charge of about 1.39e-17
+  when the relevant flavor charges matched. The chiral kaon densities
+  and activity now use the same direct flavor-charge differences.
+- The rebuilt model and quadrature suites passed 183 tests in 16.69 s
+  with the same focused command. The Rust `axial_channels` filter
+  passed all four tests, including exact ChPT zeros and nonzero RChT
+  densities for the same equal-charge kaon inputs.
+- The final preflight passed with `3042 passed, 16 skipped, 4 warnings,
+  127 subtests passed in 101.46s (0:01:41)`. The final public-impact
+  audit matched all 164 saved outputs bit for bit, with maximum absolute
+  difference `0.0`. The captured records are `task-11-preflight-r3.log`
+  and `task-11-public-impact-r3.json`.
 
 ## Numerical impact
 

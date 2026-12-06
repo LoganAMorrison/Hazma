@@ -48,7 +48,7 @@ and not embeddable in the minimal completion.
 | pi+ pi- | isovector vector: contact + rho | s (g_V^chi), p (g_A^chi) | up to about 1 GeV |
 | K Kbar | vector: contact + rho, omega, phi | s/p | indicative |
 | pi0 gamma, eta gamma, eta' gamma | vector: WZW + VMD | s/p | up to about 1.1 GeV; eta' order of magnitude |
-| pi+ pi- pi0 | vector isoscalar (omega, phi); axial isovector (contact, pion pole, Z' rho pi, a1 -> rho pi) | V: s; A: p (A_T) + s (A_L) | up to about 1.1 GeV (V), 1.6 GeV (A) |
+| pi+ pi- pi0 | vector isoscalar (omega in RChT); axial isovector (contact, pion pole, Z' rho pi, a1 -> rho pi) | V: s; A: p (A_T) + s (A_L) | up to about 1.1 GeV (V), 1.6 GeV (A) |
 | 3pi0 | axial, pion pole only | s (A_L) | as above |
 | eta pi pi | vector box anomaly; axial eta and eta' poles | s/p; s | qualitative |
 | gamma gamma | axial longitudinal only | s | LO poles + triangles |
@@ -58,10 +58,15 @@ and not embeddable in the minimal completion.
 The hard vector ceilings bound both theories. Above 600 MeV the ChPT
 vector point currents are qualitative extrapolations and issue a
 warning. The LO axial three-pion current of Task 2 is declared to
-600 MeV. The resonance two-kaon and eta plus two pion rates are evaluated through
-1.6 GeV with the model quality stated in the table. The included eta'
-photon rate remains order of magnitude. The resonance charged three-pion
-vector kernel implements the omega source in the pinned HLS amplitude.
+600 MeV. The ChPT charged three-pion vector box shares the axial
+common-mass threshold of three neutral pion masses. The resonance
+two-kaon and eta plus two pion rates are evaluated through 1.6 GeV with
+the model quality stated in the table. The included eta' photon rate
+remains order of magnitude. The resonance charged three-pion vector
+kernel implements the omega source in the pinned HLS amplitude. The
+physical phi contribution needs a separate strange-vector current, so
+inclusive rates and computed widths raise for active strange-vector
+RChT above the physical charged three-pion threshold.
 The isoscalar axial transverse directions and energies above 1.6 GeV
 lie outside the model. For eta plus two pions, those missing transverse
 directions block inclusive annihilation rates and computed widths when

@@ -116,6 +116,16 @@ impl TwoBody {
         }
     }
 
+    /// Point-current charge of the chiral channel. Evaluate the kaon
+    /// charge differences directly so flavor-equality zeros stay exact.
+    pub fn chpt_charge(self, current: VectorCurrent) -> f64 {
+        match self {
+            Self::ChargedKaons => current.u - current.s,
+            Self::NeutralKaons => current.d - current.s,
+            _ => self.source_weights(current).into_iter().sum(),
+        }
+    }
+
     /// Return the integrated transverse projection in MeV² at energy q.
     ///
     /// A pseudoscalar pair has spin-averaged weight (4 p² / 3) |F|²,
@@ -126,18 +136,18 @@ impl TwoBody {
         self,
         q: f64,
         mass: f64,
-        weights: [f64; 3],
+        current: VectorCurrent,
         decay_constant: f64,
         alpha: f64,
         poles: Option<&VectorPoles>,
     ) -> f64 {
         let radiative = matches!(self, Self::PseudoscalarPhoton { .. });
         let threshold = if radiative { mass } else { 2.0 * mass };
-        if q <= threshold || weights == [0.0; 3] {
+        if q <= threshold {
             return 0.0;
         }
         let strength = if let Some(poles) = poles {
-            let [rho, omega, phi] = weights;
+            let [rho, omega, phi] = self.source_weights(current);
             [
                 (rho, poles.rho, 2.0 * poles.charged_pion_mass, true),
                 (omega, poles.omega, poles.neutral_pion_mass, false),
@@ -149,8 +159,11 @@ impl TwoBody {
             .sum::<Complex64>()
             .norm_sqr()
         } else {
-            weights.into_iter().sum::<f64>().powi(2)
+            self.chpt_charge(current).powi(2)
         };
+        if strength == 0.0 {
+            return 0.0;
+        }
         let ratio = threshold / q;
         let phase = (1.0 - ratio) * (1.0 + ratio);
         if radiative {
@@ -176,14 +189,13 @@ mod tests {
             s: 0.7,
         };
         let channel = TwoBody::ChargedPions;
-        let weights = channel.source_weights(current);
         let beta = (1.0 - 4.0 * (mass / q).powi(2)).sqrt();
         let expected = q.powi(2) * (current.u - current.d).powi(2) * beta.powi(3) / (24.0 * PI);
         // Same normalized two-body integral, with a factored threshold.
-        let actual = channel.transverse(q, mass, weights, 92.2138, 1.0 / 137.04, None);
+        let actual = channel.transverse(q, mass, current, 92.2138, 1.0 / 137.04, None);
         assert!((actual / expected - 1.0).abs() < 3e-15);
         assert_eq!(
-            channel.transverse(2.0 * mass, mass, weights, 92.2138, 0.0, None),
+            channel.transverse(2.0 * mass, mass, current, 92.2138, 0.0, None),
             0.0
         );
     }
@@ -207,15 +219,45 @@ mod tests {
             * (2.0 * current.u + current.d).powi(2)
             * (1.0 - (mass / q).powi(2)).powi(3)
             / (384.0 * decay_constant.powi(2) * PI.powi(4));
-        let width = channel.transverse(
-            q,
-            mass,
-            channel.source_weights(current),
-            decay_constant,
-            alpha,
-            None,
-        ) / (2.0 * q);
+        let width = channel.transverse(q, mass, current, decay_constant, alpha, None) / (2.0 * q);
         assert!((width / expected - 1.0).abs() < 3e-15);
+    }
+
+    #[test]
+    fn chpt_kaon_densities_vanish_when_the_flavor_charges_match() {
+        let current = VectorCurrent {
+            u: 0.1,
+            d: 0.3,
+            s: 0.1,
+        };
+        for (channel, mass, vector) in [
+            (TwoBody::ChargedKaons, 493.677, current),
+            (
+                TwoBody::NeutralKaons,
+                497.611,
+                VectorCurrent {
+                    u: current.d,
+                    d: current.u,
+                    ..current
+                },
+            ),
+        ] {
+            assert_eq!(channel.chpt_charge(vector), 0.0);
+            assert_eq!(
+                channel.transverse(1100.0, mass, vector, 92.2, 1.0 / 137.04, None),
+                0.0
+            );
+            assert!(
+                channel.transverse(
+                    1100.0,
+                    mass,
+                    vector,
+                    92.2,
+                    1.0 / 137.04,
+                    Some(&VECTOR_POLES)
+                ) > 0.0
+            );
+        }
     }
 
     #[test]
@@ -262,7 +304,7 @@ mod tests {
             let actual = channel.transverse(
                 q,
                 mass,
-                channel.source_weights(current),
+                current,
                 mesons.decay_constant,
                 1.0 / 137.035999,
                 Some(&VECTOR_POLES),

@@ -398,11 +398,10 @@ impl HadronicChannel {
     fn vector_active(self, vector: VectorCurrent, mesons: &MesonBlock, rcht: bool) -> bool {
         match self {
             Self::TwoBody(channel, _) => {
-                let weights = channel.source_weights(vector);
                 if rcht {
-                    weights != [0.0; 3]
+                    channel.source_weights(vector) != [0.0; 3]
                 } else {
-                    weights.into_iter().sum::<f64>() != 0.0
+                    channel.chpt_charge(vector) != 0.0
                 }
             }
             Self::ChargedThreePion => vector.u + vector.d != 0.0,
@@ -457,7 +456,7 @@ impl HadronicChannel {
                 let transverse = channel.transverse(
                     q,
                     mass,
-                    channel.source_weights(vector),
+                    vector,
                     fpi,
                     ALPHA_EM,
                     rcht.then_some(&VECTOR_POLES),

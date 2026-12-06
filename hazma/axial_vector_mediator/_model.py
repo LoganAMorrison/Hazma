@@ -235,10 +235,12 @@ class AxialVectorMediator(TheoryAnn):
     also raise on an exact pole of zero width. ChPT vector point-current
     results above 600 MeV are qualitative extrapolations and issue a
     warning. The individual eta-pion rates include the axial longitudinal
-    poles and the charged mode's vector box anomaly. Totals and computed
-    widths raise when the unmodeled transverse isoscalar axial current is
-    active above an eta-pion threshold. Annihilation totals also raise
-    while the mediator-pair channel ``"v v"`` is open.
+    poles and the charged mode's vector box anomaly. The resonance
+    charged three-pion rate includes the omega and axial currents.
+    Totals and computed widths require the transverse isoscalar axial
+    eta-pion currents and the resonance strange-vector three-pion
+    current when the respective sources and channels are open.
+    Annihilation totals also raise while ``"v v"`` is open.
 
     `rest_frame_yields`, `rest_frame_counts` and `rest_frame_lines` give the
     photon, e⁺, e± and neutrino yields of each final state in the
@@ -582,7 +584,9 @@ class AxialVectorMediator(TheoryAnn):
         :math:`\sigma v_\mathrm{Mol}` per :math:`\chi\bar\chi` pair in
         :math:`\mathrm{MeV}^{-2}` with its shape, zero below
         :math:`2m_\chi` and finite at threshold. The individual eta-pion
-        functions return the declared pole and box contributions.
+        functions return the declared pole and box contributions. The
+        resonance charged three-pion function gives the omega and axial
+        contributions.
         """
         return {
             fs: partial(self._sigma_v, fs)
@@ -598,8 +602,9 @@ class AxialVectorMediator(TheoryAnn):
         :math:`\sigma = \sigma v_\mathrm{Mol}/v_\mathrm{Mol}` in
         :math:`\mathrm{MeV}^{-2}` with its shape: zero below :math:`2m_\chi`,
         and infinite at exactly :math:`2m_\chi` for a nonzero s-wave. The
-        individual eta-pion functions return the declared pole and box
-        contributions.
+        individual eta-pion functions give the declared pole and box
+        contributions. The resonance charged three-pion function gives
+        the omega and axial contributions.
         """
         return {
             fs: partial(self._cross_section, fs)
@@ -607,12 +612,15 @@ class AxialVectorMediator(TheoryAnn):
         }
 
     def _unmodeled_hadronic_thresholds(self) -> dict[str, float]:
-        """Return thresholds in MeV of the missing transverse axial contributions."""
-        return {
+        """Return thresholds in MeV of the active unmodeled hadronic currents."""
+        thresholds = {
             fs: _HADRONIC_THRESHOLDS[fs]
             for fs in _ETA_PION_PAIRS
             if self._hadronic_axial_active(fs)
         }
+        if self._theory == "rcht" and self._gvss != 0.0:
+            thresholds["pi pi pi0"] = _RCHT_CHARGED_THREE_PION_THRESHOLD
+        return thresholds
 
     def _unmodeled_thresholds(self) -> dict[str, float]:
         """Return thresholds in MeV of the unmodeled annihilation contributions."""
@@ -785,8 +793,8 @@ class AxialVectorMediator(TheoryAnn):
         ]
         if unmodeled:
             raise ValueError(
-                "The partial widths are undefined: the unmodeled transverse "
-                f"isoscalar axial current is open for {', '.join(unmodeled)}."
+                "The partial widths are undefined: unmodeled hadronic "
+                f"contributions are open for {', '.join(unmodeled)}."
             )
         q = np.array([mv])
         return {
