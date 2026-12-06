@@ -19,13 +19,11 @@
 | 9 | Observation adapters | 6, 7; standalone `_f_eff_helper` PR | Complete | `task-9-observation-adapters.md` |
 | 10 | Fitted input overlays (optional) | 5; 6-9 for derived yields | Not started | — |
 | 11 | Remaining hadronic channels | 5 | Complete | `task-11-remaining-hadronic-channels.md` |
-| 12 | UV model cards | 3 | Not started | — |
+| 12 | UV model cards | 3, 11 for model handoff | Complete | `task-12-uv-model-cards.md` |
 | 13 | Validity and domain guards | 5, 11 | Not started | — |
 | 14 | Mediator pair channels | 5, 12 | Not started | — |
 | 15 | Invisible meson decays | 4, 5 | Not started | — |
 | 16 | Benchmarks, documentation and closing | 6-9, 11-15 | Not started | — |
-
-Tasks 4 and 12 have no dependency on each other and can run in parallel.
 
 ## Findings and decisions
 
@@ -67,6 +65,11 @@ Tasks 4 and 12 have no dependency on each other and can run in parallel.
   Open channels need their own normalized continuum and cascade kernels
   before those observation paths can use them.
 
+- Task 12 matches gauge-basis charges onto the low-energy model. Gauge
+  anomaly cancellation and the minimal H1H2S mass relation are independent
+  checks. The secluded card freezes the real photon loop at the mediator
+  pole below dimuon threshold.
+
 ## Numerical impact so far
 
 The first cluster adds public primitives, Task 5 adds the
@@ -74,8 +77,8 @@ The first cluster adds public primitives, Task 5 adds the
 polarized cascades, Task 8 adds its resolved photons, and Task 9 adds its
 observation adapters; none of them changes an existing function. The recorded
 existing-output grid contains 164 values and is bit-identical after
-integration, including after the Task 3 Rust port and after Tasks 5, 6, 7, 8
-and 9 (`check_public_impact.py`: maximum absolute difference 0.0). Reproduce
+integration, including after the Task 3 Rust port and after Tasks 5, 6, 7, 8,
+9, 11 and 12 (`check_public_impact.py`: maximum absolute difference 0.0). Reproduce
 it with
 `.venv/bin/python
 projects/visible-axial-spectra/references/check_public_impact.py`.
@@ -117,6 +120,11 @@ After Task 9 the path-scoped preflight passed with `3026 passed, 16 skipped,
 the `deposition` and `box_edges` Rust unit tests number 5. The literal
 commands are in `task-9-observation-adapters.md`.
 
+Task 12's full preflight after review fixes passed with `3070 passed, 16
+skipped, 4 warnings, 127 subtests passed`. The rebuilt extension passed all 28
+focused UV tests. The commands and numerical results are in `task-12-uv-model-
+cards.md`.
+
 ## Open questions
 
 Later tasks must reconcile external photon source prescriptions and identify
@@ -129,10 +137,16 @@ sums at threshold.
 
 ## Handoff to next task
 
-Task 12 can use the `gvuu`, `gvdd` and `gvss` couplings added by Task 11
-alongside the axial current and lepton card. Task 13 can now consolidate
-validity and domain guards across Task 5 and Task 11 channels. Task 10 is
-optional and moves to follow-on work at closeout.
+Task 12 anomaly checks now use exact rational sums; generic rounded decimal
+identities can leave a residual and strict mode rejects those supplied
+values. Named cards preserve their analytic charge basis. Do not introduce
+a tolerance into zero certification.
+
+Task 13 can consolidate validity and domain guards for the channels
+from Tasks 5 and 11. Task 10 is optional and moves to follow-on work at
+closeout. Task 14 can build the secluded benchmark with
+`UVModelCard.secluded_lmu_ltau`. See `task-12-uv-model-cards.md` for the
+three benchmark inputs.
 Task 14 can route `"v v"` through
 `mediator_pair_f_eff`'s fold once it supplies the pair's density and sigma v,
 and the pair efficiency holds no prompt radiation.

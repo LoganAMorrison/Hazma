@@ -198,6 +198,79 @@ pair injects about 2% more than its rest energy (1224.6 MeV per 1200 MeV at
 600/450 MeV) and its efficiency is correspondingly high against an
 energy-conserving cascade.
 
+UV model cards
+--------------
+
+:class:`~hazma.axial_vector_mediator.UVModelCard` holds the matched couplings
+of a chiral U(1)' as an immutable snapshot. Call ``build_model`` with the
+dark-fermion mass in MeV and a hadronic theory. The card supplies the mediator
+mass and couplings. Select the QCD scheme and scale when constructing the
+card. The matching does not evolve the hadronic current.
+
+If the chosen hadronic theory cannot compute a complete width at the
+mediator mass, pass an externally supplied ``width`` in MeV to
+``build_model``. The computed width assumes extra sterile fermions and
+spectators are above the decay threshold. Use a supplied total width
+when the UV spectrum includes additional open decays. The override sets
+the propagator width, while partial widths and annihilation totals
+retain the model's domain checks.
+
+``from_charges`` takes one :class:`~hazma.axial_vector_mediator.GenerationCharges`
+per generation and optional SM-singlet Dirac spectator charge pairs.
+``GenerationCharges.from_vector_axial`` converts gauge-basis vector and axial
+charges and checks that both members of each doublet share their left charge.
+The anomaly report uses the unrotated charges, subtracts right-handed
+fermions, and includes the chiral dark fermion and any declared spectators.
+An anomalous assignment emits a warning, or raises with ``strict=True``.
+Anomaly sums use exact rational arithmetic on the supplied binary floats,
+with exact Standard Model hypercharges. Only an exactly zero sum certifies
+cancellation. For example, generic lepton charges ``0.1, 0.2, -0.3`` leave
+a small nonzero residual because those binary floats do not sum to zero;
+strict mode rejects the supplied values, without making a claim about the
+intended decimal identity. Named constructors evaluate their stated analytic
+charge basis before rounding derived charges, while still checking every
+dark and spectator charge. A nonzero exact coefficient that overflows or
+rounds to zero in binary64 is reported as ``None`` and prevents an
+anomaly-free verdict.
+Right-handed neutrinos enter the UV anomaly sum. The low-energy model
+takes only the active left-handed neutrino coupling.
+
+The neutral mixing treats the photon as massless and chooses the lighter
+massive state with positive new gauge-field component. Supply its physical
+mass below the unmixed Z mass. The generic card uses the VEV-squared-weighted
+doublet charge, so it does not require a scalar potential. The dedicated
+``single_doublet`` constructor enforces Yukawa invariance and retains the
+term proportional to :math:`M_{Z'}^2/M_Z^2` after cancellation of the leading
+visible axial couplings.
+
+``hypercharge_aligned`` selects the type-I two-doublet assignment
+:math:`2 z_{H_1}Y+z_{B-L}(B-L)`. The fermiophobic second doublet cancels
+the weighted doublet charge and the constructor takes zero tree kinetic
+mixing. It includes right-handed neutrinos and a reversed-charge dark
+spectator in the anomaly report. The distinct
+:func:`~hazma.axial_vector_mediator.minimal_h1h2s_bounds` evaluates the
+mass relation for the phase-locking operator :math:`\mu S H_1^\dagger H_2`.
+For :math:`|g_A^u|=10^{-3}`, :math:`|g_A^\chi|=1` and
+:math:`M_{Z'}=2500\,\mathrm{MeV}`, the lower mass bound is about 15.6 GeV
+and the upper dark axial coupling at the supplied mass is 0.0268. The
+illustrative point can be used as a simplified card. Its anomaly cancellation
+does not make it compatible with this scalar mass relation.
+
+``secluded_lmu_ltau`` takes opposite vector currents for muon and tau
+and their corresponding active neutrino flavors. The real muon-minus-tau
+photon loop is evaluated at the supplied mediator mass and requires
+:math:`M_{Z'}<2m_\mu`. It gives the electron vector coupling and the
+associated quark electromagnetic currents. The card fixes those on-shell
+values in the low-energy model. The reported photon-loop parameter
+:math:`\epsilon_\gamma` contributes :math:`-e\epsilon_\gamma Q_f` to the
+vector coupling. Generic hypercharge kinetic mixing :math:`\epsilon_B`
+projects onto :math:`+e\epsilon_B\cos\theta_W Q_f` for a light mediator
+in the specified current convention. Equating the electromagnetic
+terms gives :math:`\epsilon_\gamma\simeq-\epsilon_B\cos\theta_W`.
+Running off shell, absorptive contributions
+above dimuon threshold, and an independent UV contact are outside this
+matching prescription.
+
 Classes
 -------
 
@@ -205,3 +278,16 @@ Classes
     :members:
 
 .. autoclass:: hazma.axial_vector_mediator.LeptonCouplings
+
+.. autoclass:: hazma.axial_vector_mediator.UVModelCard
+    :members:
+
+.. autoclass:: hazma.axial_vector_mediator.GenerationCharges
+    :members:
+
+.. autoclass:: hazma.axial_vector_mediator.AnomalyReport
+    :members:
+
+.. autoclass:: hazma.axial_vector_mediator.H1H2SBounds
+
+.. autofunction:: hazma.axial_vector_mediator.minimal_h1h2s_bounds
