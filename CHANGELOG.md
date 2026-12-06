@@ -28,6 +28,15 @@ user-facing change even when no signature did.
   the low-energy model with their matched couplings. The minimal H1H2S
   mass relation is reported separately. The secluded card evaluates the
   real photon loop at the mediator pole below dimuon threshold.
+
+- **Axial-mediator domain declarations and flags.** Immutable source records
+  expose rate, line, continuum, resolved-photon and cascade coverage, quality
+  labels and hard ceilings. `domain_flags` uses the annihilation invariant
+  energy or the on-shell mediator mass for decays. Unsupported descriptions
+  raise `UnsupportedDomainError`, a `ValueError` subclass. Couplings above
+  `sqrt(4 pi)` emit `PerturbativityWarning`. Closed and inactive channels
+  retain exact zeros before domain and unavailable-yield checks.
+
 - **Hadronic axial-mediator rates and widths** for light-meson pairs,
   neutral pseudoscalar plus photon, and eta plus two pions. The model
   accepts light-quark vector couplings and a resonance theory with an

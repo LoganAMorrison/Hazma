@@ -20,7 +20,7 @@
 | 10 | Fitted input overlays (optional) | 5; 6-9 for derived yields | Not started | — |
 | 11 | Remaining hadronic channels | 5 | Complete | `task-11-remaining-hadronic-channels.md` |
 | 12 | UV model cards | 3, 11 for model handoff | Complete | `task-12-uv-model-cards.md` |
-| 13 | Validity and domain guards | 5, 11 | Not started | — |
+| 13 | Validity and domain guards | 5, 11 | Complete | `task-13-validity-and-domain-guards.md` |
 | 14 | Mediator pair channels | 5, 12 | Not started | — |
 | 15 | Invisible meson decays | 4, 5 | Not started | — |
 | 16 | Benchmarks, documentation and closing | 6-9, 11-15 | Not started | — |
@@ -69,6 +69,10 @@
   anomaly cancellation and the minimal H1H2S mass relation are independent
   checks. The secluded card freezes the real photon loop at the mediator
   pole below dimuon threshold.
+- Task 13 declares source thresholds, inclusive caps, quality and distinct
+  yield stages in `axial_domains::DOMAINS`. `domain_flags` uses sqrt(s) for
+  annihilation and the on-shell mediator mass for decays. Missing source
+  contributions and unavailable yield kernels remain explicit hard errors.
 
 ## Numerical impact so far
 
@@ -78,7 +82,8 @@ polarized cascades, Task 8 adds its resolved photons, and Task 9 adds its
 observation adapters; none of them changes an existing function. The recorded
 existing-output grid contains 164 values and is bit-identical after
 integration, including after the Task 3 Rust port and after Tasks 5, 6, 7, 8,
-9, 11 and 12 (`check_public_impact.py`: maximum absolute difference 0.0). Reproduce
+9, 11, 12 and 13 (`check_public_impact.py`: maximum absolute difference 0.0).
+Reproduce
 it with
 `.venv/bin/python
 projects/visible-axial-spectra/references/check_public_impact.py`.
@@ -125,6 +130,12 @@ skipped, 4 warnings, 127 subtests passed`. The rebuilt extension passed all 28
 focused UV tests. The commands and numerical results are in `task-12-uv-model-
 cards.md`.
 
+Task 13's full preflight on the integrated Task 12 head passed with
+`3320 passed, 16 skipped, 12 warnings, 127 subtests passed`. The combined
+axial, UV-card and domain suite passed 403 focused tests. The commands and
+invariant-mass, threshold and support contracts are recorded in
+`task-13-validity-and-domain-guards.md`.
+
 ## Open questions
 
 Later tasks must reconcile external photon source prescriptions and identify
@@ -142,9 +153,12 @@ identities can leave a residual and strict mode rejects those supplied
 values. Named cards preserve their analytic charge basis. Do not introduce
 a tolerance into zero certification.
 
-Task 13 can consolidate validity and domain guards for the channels
-from Tasks 5 and 11. Task 10 is optional and moves to follow-on work at
-closeout. Task 14 can build the secluded benchmark with
+Task 13 consolidates validity and domain guards in the Rust declarations.
+Task 14 must update the `v v` declaration when its provider arrives. Task 16
+can generate its support matrix from `domain_declarations`, keeping rates,
+primary lines, continuum, resolved photons and cascades separate.
+Task 10 is optional and moves to follow-on work at closeout.
+Task 14 can build the secluded benchmark with
 `UVModelCard.secluded_lmu_ltau`. See `task-12-uv-model-cards.md` for the
 three benchmark inputs.
 Task 14 can route `"v v"` through
@@ -166,9 +180,10 @@ Earlier handoffs still apply. `polarized_muon.rs` takes the effective
 polarization `P`: the μ⁻ helicity, which is minus the μ⁺ helicity, pinned by
 `spinor_oracle.fermion_polarization`. Two follow-ups sit under
 `docs/followups/todo/`: `axial-mediator-pi0-dalitz-positrons.md` and
-`axial-mediator-polarized-radiative-muon-photons.md`. Task 14 removes
-the mediator-pair entry from `AxialVectorMediator._unmodeled_thresholds`
-and adds `v v` to `list_annihilation_final_states`. The
+`axial-mediator-polarized-radiative-muon-photons.md`. Task 14 replaces the
+unavailable mediator-pair declaration in
+`axial_domains::DOMAINS` and adds `v v` to
+`list_annihilation_final_states`. The
 `hazma._core.axial_vector_mediator` submodule is exempt from the parity
 corpus through
 `test/parity/cases.py::_CORE_NEW_PHYSICS_MODULES`. Task 15 can take

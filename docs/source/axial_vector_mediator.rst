@@ -20,6 +20,15 @@ light-quark couplings, and the lepton and neutrino couplings of
 with the Wess-Zumino-Witten action (``"chpt"``) or hidden local symmetry
 with vector resonances and the fitted axial :math:`a_1` (``"rcht"``).
 
+The missing isoscalar-axial transverse eta-pion-pair descriptions have
+separate ``axial_transverse`` records with ``rate=False``. Their open
+thresholds prevent complete annihilation totals and visible-width sums;
+per-channel modeled poles and the charged box contribution stay available.
+The RChT charged three-pion ``vector_strange`` record similarly marks the
+unavailable strange-vector phi contribution; the implemented omega and
+axial per-channel pieces remain available. This does not affect the ChPT
+exact-isospin vector point current.
+
 The model parameters are:
 
 1. :math:`m_{\chi}`: dark matter mass, in MeV,
@@ -81,6 +90,61 @@ without a range check. The first-order meson-mixing guard applies when
 the dark matter has an axial coupling. A singular rate at a pole of
 zero width raises.
 
+Domain declarations and guards
+------------------------------
+
+``domain_declarations(theory)`` returns immutable records from the Rust
+channel table, with thresholds and inclusive hard ceilings in MeV. Each
+record identifies one source in one final state and separates rate
+availability from continuum, primary-line, resolved-photon, moving-mediator
+cascade and cascade-radiation kernels. A known zero continuum counts as
+implemented; a missing decay kernel does not. Kaon records are
+``indicative``, eta-prime photon records are ``order_of_magnitude``, and
+eta plus two pions are ``qualitative``. Other labels distinguish exact
+fermion rates, LO descriptions and resonance descriptions; none guarantees
+precision near a ceiling. The ChPT vector records separately identify the
+600 MeV point-current quality boundary with ``warning_above_mev``; it does
+not replace the channel's hard ceiling or switch to a resonance theory.
+Active, open ChPT vector evaluations above 600 MeV emit ``UserWarning``
+for this qualitative extrapolation.
+
+``model.domain_flags(e_cm)`` evaluates the source gates at
+:math:`q=\sqrt{s}` in MeV and preserves scalar or array shape. Each
+channel maps to a tuple of source flags: ``active`` for the couplings and
+symmetry direction, ``open`` for the kinematics, ``within_range`` for the
+hard ceiling, ``mixing_supported`` for the pole expansion, and
+``supported`` for the rate domain including closed and inactive exact
+zeros. ``extrapolated`` identifies an active, open ChPT vector description
+above its quality boundary. ``indicative`` and ``qualitative`` combine
+the quality caveats with source activity and opening; ``qualitative`` also
+includes point-current extrapolation. These flags do not test an exact zero-width
+pole or guarantee a nonzero amplitude. Kernel availability remains in the
+associated ``declaration``.
+
+The flags describe individual sources. A channel is supported only when
+**every active open component** in its tuple is supported; a total requires
+this across all channels. Reading one supported row does not authorize a
+channel with another unsupported component. Yield-stage kernel support
+must also be checked separately in each declaration.
+
+``model.domain_flags(stage="decay")`` instead uses :math:`q=M_{Z'}` and
+transverse sources alone. It rejects an ``e_cm`` argument: a mediator's
+lab energy does not change the invariant mass of its decay. An explicit
+``width`` replaces the total propagator width, but does not authorize an
+out-of-range partial width, an unavailable decay kernel or branching
+fractions inferred from an incomplete set of partial widths.
+
+An active rate above its hard ceiling, a failed first-order mixing guard,
+a total requiring an unmodeled open channel, or a requested unavailable
+yield raises ``UnsupportedDomainError`` (also a ``ValueError``). The
+mixing guard applies only with an axial dark-matter coupling and rejects
+:math:`\max_P\epsilon_P>0.1`; equality is allowed. It is independent of
+perturbativity. Construction and successful parameter changes emit
+``PerturbativityWarning`` when any user coupling has
+:math:`|g|>\sqrt{4\pi}`, the estimate :math:`g^2/(4\pi)>1`. This warning
+does not change the computation or hard domains. Invalid input and a
+singular zero-width pole remain ``ValueError`` exceptions.
+
 Yields
 ------
 
@@ -109,7 +173,7 @@ neutral-pion yield includes only the two-photon decay of each pion.
 annihilation into a pseudoscalar-photon state, with energy
 :math:`(s-m_P^2)/(2\sqrt{s})`. Continuum, resolved-photon and cascade
 calculations currently require a supported decay kernel for every
-contributing final state. They raise ``ValueError`` for the tau pair, the
+contributing final state. They raise ``UnsupportedDomainError`` for the tau pair, the
 charged pion or either kaon pair, the pseudoscalar-photon states, and
 both charge modes of :math:`\eta\pi\pi`. The charged three-pion yield
 uses the chiral axial current. A contribution from the vector current or
@@ -291,3 +355,11 @@ Classes
 .. autoclass:: hazma.axial_vector_mediator.H1H2SBounds
 
 .. autofunction:: hazma.axial_vector_mediator.minimal_h1h2s_bounds
+
+.. autoclass:: hazma.axial_vector_mediator.DomainDeclaration
+    :members:
+
+.. autoclass:: hazma.axial_vector_mediator.DomainFlags
+    :members:
+
+.. autofunction:: hazma.axial_vector_mediator.domain_declarations

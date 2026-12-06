@@ -565,7 +565,54 @@ fn hadronic_densities<'py>(
     ))
 }
 
+type DomainRow = (
+    String,
+    String,
+    f64,
+    Option<f64>,
+    Option<f64>,
+    String,
+    bool,
+    bool,
+    u8,
+);
+
+/// Return immutable description metadata for one declared hadronic theory.
+#[pyfunction]
+fn domain_declarations(theory: &str) -> PyResult<Vec<DomainRow>> {
+    if theory != "chpt" && theory != "rcht" {
+        return Err(PyValueError::new_err("theory must be 'chpt' or 'rcht'."));
+    }
+    Ok(crate::kernels::axial_domains::DOMAINS
+        .iter()
+        .filter(|d| d.theory == "both" || d.theory == theory)
+        .map(|d| {
+            (
+                d.channel.into(),
+                d.source.into(),
+                d.threshold,
+                d.ceiling,
+                if theory == "chpt" {
+                    d.chpt_warning_above
+                } else {
+                    None
+                },
+                if d.quality == "theory" {
+                    if theory == "chpt" { "lo" } else { "resonance" }
+                } else {
+                    d.quality
+                }
+                .into(),
+                d.rate,
+                d.transverse,
+                d.yields,
+            )
+        })
+        .collect())
+}
+
 pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(domain_declarations, module)?)?;
     module.add_function(wrap_pyfunction!(hadronic_tensor, module)?)?;
     module.add_function(wrap_pyfunction!(current_projections, module)?)?;
     module.add_function(wrap_pyfunction!(tensor_projections, module)?)?;
