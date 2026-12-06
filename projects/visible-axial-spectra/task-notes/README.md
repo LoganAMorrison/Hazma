@@ -1,8 +1,8 @@
 # Visible axial spectra working memory
 
-**Status:** In Progress
+**Status:** Complete.
 **Project:** visible-axial-spectra
-**Date:** 2026-10-12
+**Date:** 2026-12-06
 
 ## Tasks
 
@@ -17,13 +17,13 @@
 | 7 | Polarized cascades | 6; 14 for model-generated pair densities | Complete | `task-7-polarized-cascades.md` |
 | 8 | Resolved photons | 6; 7 for polarized boosts | Complete | `task-8-resolved-photons.md` |
 | 9 | Observation adapters | 6, 7; standalone `_f_eff_helper` PR | Complete | `task-9-observation-adapters.md` |
-| 10 | Fitted input overlays (optional) | 5; 6-9 for derived yields | Not started | — |
+| 10 | Fitted input overlays (optional) | 5; 6-9 for derived yields | Deferred | `docs/followups/todo/axial-mediator-fitted-input-overlays.md` |
 | 11 | Remaining hadronic channels | 5 | Complete | `task-11-remaining-hadronic-channels.md` |
 | 12 | UV model cards | 3, 11 for model handoff | Complete | `task-12-uv-model-cards.md` |
 | 13 | Validity and domain guards | 5, 11 | Complete | `task-13-validity-and-domain-guards.md` |
 | 14 | Mediator pair channels | 5, 12, 13 | Complete | `task-14-mediator-pairs.md` |
 | 15 | Invisible meson decays | 4, 5 | Complete | `task-15-invisible-meson-decays.md` |
-| 16 | Benchmarks, documentation and closing | 6-9, 11-15 | Not started | — |
+| 16 | Benchmarks, documentation and closing | 6-9, 11-15 | Complete | `task-16-benchmark-cards.md` |
 
 ## Findings and decisions
 
@@ -89,7 +89,7 @@ polarized cascades, Task 8 adds its resolved photons, and Task 9 adds its
 observation adapters; none of them changes an existing function. The recorded
 existing-output grid contains 164 values and is bit-identical after
 integration, including after the Task 3 Rust port and after Tasks 5, 6, 7, 8,
-9, 11, 12, 13, 14 and 15 (`check_public_impact.py`: maximum absolute
+9, 11, 12, 13, 14, 15 and 16 (`check_public_impact.py`: maximum absolute
 difference 0.0).
 Reproduce
 it with
@@ -182,14 +182,14 @@ e⁺ counts sum to `1 − 5.4e-8`, while 353 bins of 0.2 MeV sum to one within
 1e-12. The cause is not understood, so later tasks should check fine-grid bin
 sums at threshold.
 
-## Handoff to next task
+## Preserved upstream implementation context
 
 Task 12 anomaly checks now use exact rational sums; generic rounded decimal
 identities can leave a residual and strict mode rejects those supplied
 values. Named cards preserve their analytic charge basis. Do not introduce
 a tolerance into zero certification.
 
-Task 16 is next. Task 15 exposes `InvisibleMesonDecays` using the maintained
+Task 15 exposes `InvisibleMesonDecays` using the maintained
 longitudinal residues for invisible pi0, eta and eta-prime widths and branching
 fractions. Limits remain caller inputs, and supplied pole widths are visible
 widths. Read `task-15-invisible-meson-decays.md` for the NA62 inversion and
@@ -208,7 +208,7 @@ remain supported. Read `task-14-mediator-pairs.md` for the production-density
 guard and the completed `UVModelCard.secluded_lmu_ltau` benchmark; Task 12's
 note records the other card inputs.
 
-Task 16 can generate its support matrix from `domain_declarations`, keeping
+Task 16 generates its support matrix from `domain_declarations`, keeping
 rates, primary lines, continuum, resolved photons and cascades separate.
 The table's pair-continuum capability also requires the documented density
 guard and supported mediator decays. Preserve the explicit omissions:
@@ -216,7 +216,7 @@ named-completion scalar exchange, neutral-pion Dalitz e± and polarized
 `pi0 g` mediator cascades. Pair real-emission photons retain the existing
 collinear approximation without virtual/recoil corrections. The on-shell pair CMB
 benchmark does not include the research note's off-shell `VVee` bound.
-Task 10 is optional and moves to follow-on work at closeout.
+Task 10 is optional and is deferred to the fitted-input-overlay follow-up.
 
 The public contract of the cascades is the "Polarized cascades" section of
 `docs/source/axial_vector_mediator.rst`. A new channel needs an `Analyzer`
@@ -242,3 +242,18 @@ corpus through
 `AxialMesonPoles.invisible_widths` as its residue input; see "Handoff to Next
 Task" in `task-4-coherent-longitudinal-poles.md`. Neutral poles require the
 axial embedding and cannot use a spin-zero mediator Breit-Wigner replacement.
+
+Task 16's review-response closing preflight passed
+with `3415 passed, 16 skipped, 32 warnings, 127 subtests passed`. Global Sphinx
+doctest passes all 51 examples. The six-card wheel/sdist and installed-wheel
+checks pass; the runtime support matrix is reproducible. Detailed numerical
+budgets and gate mapping are in `task-16-benchmark-cards.md`.
+
+## Handoff after closure
+
+The project is complete for hazma 2.4.0. Read
+`../learnings/project-retrospective.md` for durable implementation contracts,
+limitations and deferred work. Task 10 is deferred; no required implementation
+task remains. Historical verification receipts identify their actual tested
+parent and its equivalent squash commit. Package publication is a separate
+operation, not a project workflow gate.

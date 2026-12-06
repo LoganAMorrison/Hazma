@@ -1,5 +1,5 @@
 ---
-status: In Progress
+status: Complete
 phased: false
 version_bump: minor
 deliverable: Axial-vector mediator model with rates, stable spectra and limits
@@ -450,6 +450,9 @@ for when to write an ADR and where it lives. Patch the affected `PLAN.md` or
 reference file when canonical behavior changes.
 
 ## Closing this project
+
+The required implementation and closing verification are complete. Optional
+Task 10 is deferred to the canonical fitted-input-overlay follow-up.
 
 The PR that flips this `PLAN.md` `status:` to `Complete` must also bump
 `[project] version` in `pyproject.toml` per the `version_bump:` frontmatter and

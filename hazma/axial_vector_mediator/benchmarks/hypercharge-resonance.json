@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "id": "hypercharge-resonance",
+  "units": {
+    "masses": "MeV",
+    "couplings": "dimensionless",
+    "widths": "GeV"
+  },
+  "model": {
+    "mx": 99.987725,
+    "mv": 200.0,
+    "gvxx": 0.0,
+    "gaxx": 0.0003,
+    "quarks": {
+      "gau": 3e-08,
+      "gad": -3e-08,
+      "gas": -3e-08,
+      "qcd_scheme": "MSbar",
+      "scale_mev": 2000.0,
+      "provenance": "explicit benchmark current"
+    },
+    "leptons": {
+      "gvee": -8.999999999999999e-08,
+      "gaee": -3e-08,
+      "gvmumu": -8.999999999999999e-08,
+      "gamumu": -3e-08,
+      "gvtautau": -8.999999999999999e-08,
+      "gatautau": -3e-08,
+      "gnue": -6e-08,
+      "gnumu": -6e-08,
+      "gnutau": -6e-08
+    },
+    "gvuu": 5e-08,
+    "gvdd": -9.999999999999999e-09,
+    "gvss": -9.999999999999999e-09,
+    "gacc": 3e-08,
+    "theory": "chpt"
+  },
+  "reference_source": "projects/visible-axial-spectra/references/scope-and-acceptance.md",
+  "references": {
+    "corrected_total_GeV": 1.912925695e-15,
+    "corrected_BR_inv": 0.9749965435,
+    "dalitz_GeV": 1.444933e-24,
+    "external_relic": {
+      "omega_h2": 0.119307,
+      "uncertainty": 3e-05,
+      "label": "sec:n9",
+      "provenance": "Canonical acceptance reference; upstream numerical receipt unresolved; not independently reproduced."
+    }
+  },
+  "scope": "Raw model widths are tree level. Corrected comparison is an explicit benchmark calculation, not a model option. Invisible means chi chibar plus all three neutrino flavors. Kinetic-equilibrium relic calculation is not applicable at this narrow pole.",
+  "corrections": {
+    "alpha": 0.0072973525692838015,
+    "electron_mass_GeV": 0.00051099895,
+    "pion_mass_GeV": 0.1349768,
+    "pion_gamma_gamma_eV": 7.802,
+    "tff_slope": 0.0307,
+    "tff_curvature": 0.0011,
+    "rho_mass_GeV": 0.77526,
+    "omega_mass_GeV": 0.78265,
+    "domain_s_GeV2_max": 0.04,
+    "qed": "massless inclusive vacuum O(alpha): 1+3 alpha/(4 pi)",
+    "dalitz": "Pointlike vector-to-pseudoscalar conversion, adapting the omega Dalitz kinematic analogue of NA60 Eq. (3) to Zprime and electrons; coefficient alpha/(3 pi).",
+    "sources": {
+      "pion_width": "https://doi.org/10.1126/science.aay6641",
+      "tff": "https://arxiv.org/abs/1410.4691",
+      "dalitz": "https://arxiv.org/abs/0902.2547"
+    },
+    "flavor_shape": "F_Y(s)=1+a*s/mpi^2+b*(s/mpi^2)^2+(Fomega-Frho)/6; pole flavor separation is a model assumption",
+    "pion_width_convention": "Combined PrimEx value 7.802 eV quoted in the PrimEx-II abstract, not the single-experiment 7.798 eV result."
+  },
+  "value_provenance": "references are canonical external comparison values, not default-model predictions; independent ingredient calculations are checked separately."
+}

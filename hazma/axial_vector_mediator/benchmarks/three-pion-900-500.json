@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "three-pion-900-500",
+  "units": {
+    "masses": "MeV",
+    "couplings": "dimensionless",
+    "widths": "GeV"
+  },
+  "model": {
+    "mx": 900.0,
+    "mv": 500.0,
+    "gvxx": 0.0,
+    "gaxx": 1.0,
+    "quarks": {
+      "gau": 0.001,
+      "gad": -0.001,
+      "gas": 0.0,
+      "qcd_scheme": "MSbar",
+      "scale_mev": 2000.0,
+      "provenance": "explicit benchmark current"
+    },
+    "leptons": {
+      "gvee": 0.0,
+      "gaee": 0.0,
+      "gvmumu": 0.0,
+      "gamumu": 0.0,
+      "gvtautau": 0.0,
+      "gatautau": 0.0,
+      "gnue": 0.0,
+      "gnumu": 0.0,
+      "gnutau": 0.0
+    },
+    "gvuu": 0.0,
+    "gvdd": 0.0,
+    "gvss": 0.0,
+    "gacc": 0.0,
+    "theory": "chpt"
+  },
+  "reference_source": "projects/visible-axial-spectra/references/scope-and-acceptance.md",
+  "scope": "Conditional transverse pair cascade; inclusive pair yield carries 2B, not B squared. Hazma mass-hybrid pion decay convention injects approximately 2% excess energy. These are not the note spin-corrected values. Charged-pion muon decays retain polarization. The near agreement with older unpolarized efficiencies is coincidental: the mass-hybrid energy excess offsets much of the polarization effect.",
+  "density_diagonal": [
+    0.5,
+    0.0,
+    0.5
+  ],
+  "hazma_regressions": {
+    "conditional_f_eff": 0.3750662
+  },
+  "value_provenance": "Hazma regression values for linear-energy deposition tables and the stated injection convention; not independent published predictions."
+}
