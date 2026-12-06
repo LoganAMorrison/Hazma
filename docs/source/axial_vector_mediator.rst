@@ -405,6 +405,27 @@ Running off shell, absorptive contributions
 above dimuon threshold, and an independent UV contact are outside this
 matching prescription.
 
+Invisible meson decays
+-----------------------
+
+:class:`~hazma.axial_vector_mediator.InvisibleMesonDecays` returns the
+invisible widths in MeV and dimensionless branching fractions of
+:math:`\pi^0,\eta,\eta' \to \chi\bar\chi` for stable Dirac dark matter.
+It takes the existing ``AxialCurrent``, ``InvisibleCut`` and optionally
+``AxialMesonPoles`` cards. Outputs have shape ``(3,)`` in the order
+``("pi0", "eta", "eta'")``. The supplied pole widths are visible widths;
+``branching_fractions()`` adds the invisible widths to the denominator.
+``limit_ratios(upper_limits)`` returns BR divided by caller-supplied bounds,
+and ``excluded(upper_limits)`` identifies BR strictly above those bounds.
+A scalar bound applies to all mesons, or a length-three array supplies
+individual bounds. No experimental table or detector acceptance is included.
+
+The residue is the simplified mediator's longitudinal contact, independent
+of the dark matter vector coupling and mediator width, with no enhancement
+at the mediator pole. A UV completion with a physical pseudoscalar can
+interfere with it and requires its total residue; this API does not apply
+that completion's interference factor.
+
 Classes
 -------
 
@@ -433,3 +454,6 @@ Classes
     :members:
 
 .. autofunction:: hazma.axial_vector_mediator.domain_declarations
+
+.. autoclass:: hazma.axial_vector_mediator.InvisibleMesonDecays
+    :members:

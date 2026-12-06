@@ -22,7 +22,7 @@
 | 12 | UV model cards | 3, 11 for model handoff | Complete | `task-12-uv-model-cards.md` |
 | 13 | Validity and domain guards | 5, 11 | Complete | `task-13-validity-and-domain-guards.md` |
 | 14 | Mediator pair channels | 5, 12, 13 | Complete | `task-14-mediator-pairs.md` |
-| 15 | Invisible meson decays | 4, 5 | Not started | — |
+| 15 | Invisible meson decays | 4, 5 | Complete | `task-15-invisible-meson-decays.md` |
 | 16 | Benchmarks, documentation and closing | 6-9, 11-15 | Not started | — |
 
 ## Findings and decisions
@@ -89,7 +89,8 @@ polarized cascades, Task 8 adds its resolved photons, and Task 9 adds its
 observation adapters; none of them changes an existing function. The recorded
 existing-output grid contains 164 values and is bit-identical after
 integration, including after the Task 3 Rust port and after Tasks 5, 6, 7, 8,
-9, 11, 12, 13 and 14 (`check_public_impact.py`: maximum absolute difference 0.0).
+9, 11, 12, 13, 14 and 15 (`check_public_impact.py`: maximum absolute
+difference 0.0).
 Reproduce
 it with
 `.venv/bin/python
@@ -157,6 +158,12 @@ passed 433 tests. The final response gate passed with `3350 passed, 16 skipped,
 hashes across the run. The full-gate count above records the earlier
 implementation head; the 164-sample released-output audit stays bit-identical.
 
+Task 15's full preflight on the Task 14 base passed with
+`3398 passed, 16 skipped, 19 warnings, 127 subtests passed in 47.37s`.
+Its 48 focused tests reproduce the NA62 bound and both exclusion endpoints;
+the 164-output legacy audit remains bit-identical. See
+`task-15-invisible-meson-decays.md` for the public width and limit contracts.
+
 ## Open questions
 
 Later tasks must reconcile external photon source prescriptions and identify
@@ -174,10 +181,12 @@ identities can leave a residual and strict mode rejects those supplied
 values. Named cards preserve their analytic charge basis. Do not introduce
 a tolerance into zero certification.
 
-Task 15 is next: use `AxialMesonPoles.invisible_widths` as the residue input,
-with the axial embedding and the Task 13 source-domain guards. Read
-`task-4-coherent-longitudinal-poles.md` and the Task 15 plan before adding
-public invisible-meson branching fractions.
+Task 16 is next. Task 15 exposes `InvisibleMesonDecays` using the maintained
+longitudinal residues for invisible pi0, eta and eta-prime widths and branching
+fractions. Limits remain caller inputs, and supplied pole widths are visible
+widths. Read `task-15-invisible-meson-decays.md` for the NA62 inversion and
+exclusion-window gates. Physical-pseudoscalar interference in a UV completion
+is outside this simplified contact prediction.
 
 Task 14 is complete. The `v v` declaration has rate support and the actual
 `2 mv` threshold. Its exact t/u rate and guarded model-produced density feed
@@ -216,7 +225,7 @@ declaration in `axial_domains::DOMAINS` has rate support;
 `list_annihilation_final_states` includes `v v`. The
 `hazma._core.axial_vector_mediator` submodule is exempt from the parity
 corpus through
-`test/parity/cases.py::_CORE_NEW_PHYSICS_MODULES`. Task 15 can take
+`test/parity/cases.py::_CORE_NEW_PHYSICS_MODULES`. Task 15 uses
 `AxialMesonPoles.invisible_widths` as its residue input; see "Handoff to Next
 Task" in `task-4-coherent-longitudinal-poles.md`. Neutral poles require the
 axial embedding and cannot use a spin-zero mediator Breit-Wigner replacement.
