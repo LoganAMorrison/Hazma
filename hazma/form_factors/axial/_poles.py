@@ -9,8 +9,10 @@ contact, not a spin-zero mediator pole. The three mesons are resummed
 together through the inverse of their full propagator matrix, and one
 insertion of the source-meson mixing is kept. The guard
 ``epsilon_P = |c_P**2 s/(M**2 (s - m_P**2 + i m_P Gamma_P))|`` measures the
-neglected second insertion; points above :data:`MIXING_GUARD` are outside
-this first-order treatment and a rate must reject them.
+neglected second insertion in the timelike source propagator; line-shape
+rates above :data:`MIXING_GUARD` must reject them. The standalone on-shell
+``invisible_widths`` evaluates the leading external-meson contact without
+that propagator and does not apply this q-point test (ADR-0003).
 
 The physical states use the single-angle LO U(3) mixing
 ``lambda_eta = cos(theta_P) T8 - sin(theta_P) T0`` and

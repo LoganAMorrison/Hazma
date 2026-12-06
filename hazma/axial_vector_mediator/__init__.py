@@ -8,6 +8,7 @@ from hazma.hazma_errors import PerturbativityWarning, UnsupportedDomainError
 
 from ._couplings import LeptonCouplings
 from ._domains import DomainDeclaration, DomainFlags, domain_declarations
+from ._invisible import InvisibleMesonDecays
 from ._model import AxialVectorMediator
 from ._uv import (
     AnomalyReport,
@@ -24,6 +25,7 @@ __all__ = [
     "DomainFlags",
     "GenerationCharges",
     "H1H2SBounds",
+    "InvisibleMesonDecays",
     "LeptonCouplings",
     "PerturbativityWarning",
     "UVModelCard",

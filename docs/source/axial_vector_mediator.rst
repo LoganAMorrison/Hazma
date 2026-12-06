@@ -405,6 +405,51 @@ Running off shell, absorptive contributions
 above dimuon threshold, and an independent UV contact are outside this
 matching prescription.
 
+Invisible meson decays
+-----------------------
+
+:class:`~hazma.axial_vector_mediator.InvisibleMesonDecays` returns the
+invisible widths in MeV and dimensionless branching fractions of
+:math:`\pi^0,\eta,\eta' \to \chi\bar\chi` for stable Dirac dark matter.
+It takes the existing ``AxialCurrent``, ``InvisibleCut`` and optionally
+``AxialMesonPoles`` cards. Outputs have shape ``(3,)`` in the order
+``("pi0", "eta", "eta'")``. The supplied pole widths are visible widths;
+``branching_fractions()`` adds the invisible widths to the denominator.
+``limit_ratios(upper_limits)`` returns BR divided by caller-supplied bounds,
+and ``excluded(upper_limits)`` identifies BR strictly above those bounds.
+A scalar bound applies to all mesons, or a length-three array supplies
+individual bounds. Scalar broadcasting deliberately asserts a common bound
+for all three species. Use ``1.0`` for each meson with no supplied limit:
+for a caller's pi0-only bound ``L``, pass ``[L, 1.0, 1.0]``. The other two
+mesons then cannot be excluded. No experimental table or detector acceptance
+is included.
+
+Call ``model.invisible_meson_decays()`` to obtain an immutable snapshot using
+that model's actual pole card, axial quark current and dark parameters.
+Construct a new snapshot after changing the model. This avoids silently
+substituting default pole inputs for a model with different residues.
+
+The residue is the simplified mediator's longitudinal contact, independent
+of the dark matter vector coupling and mediator width, with no enhancement
+at the mediator pole. A UV completion with a physical pseudoscalar can
+interfere with it and requires its total residue; this API does not apply
+that completion's interference factor.
+
+These are leading-order on-shell partial widths at the supplied physical
+meson masses, not a resummed mixed-system line shape. Contracting the meson
+momentum into the Proca propagator leaves :math:`k_\nu/M^2`; the on-shell
+Dirac identity gives :math:`y_P=2m_\chi g_A^\chi c_P/M^2` and
+:math:`\Gamma_P=m_P\beta_\chi|y_P|^2/(8\pi)`. This is the mediator note's
+``sec:ax-inv``, ``eq:ax-inv`` (research commit ``3d9c6c7``).
+The ``mixing_expansion(q)`` guard instead measures the dropped Schur
+correction in the timelike source denominator. Its enhancement by
+:math:`1/\Gamma_{P,\mathrm{visible}}` at :math:`q=m_P` is absent from this
+external-meson width, so it does not define this observable's eligibility.
+No separate numerical on-shell cap is specified by that derivation.
+Higher-order mixing and external-state residue corrections are not included;
+timelike annihilation line shapes retain their existing guards. The full
+decision and derivation are recorded in the project's ADR-0003.
+
 Classes
 -------
 
@@ -433,3 +478,6 @@ Classes
     :members:
 
 .. autofunction:: hazma.axial_vector_mediator.domain_declarations
+
+.. autoclass:: hazma.axial_vector_mediator.InvisibleMesonDecays
+    :members:

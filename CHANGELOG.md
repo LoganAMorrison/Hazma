@@ -17,6 +17,14 @@ user-facing change even when no signature did.
 
 ### Added
 
+- **Invisible neutral-meson decays.** `InvisibleMesonDecays` returns pi0, eta
+  and eta-prime invisible widths and branching fractions from the existing
+  longitudinal residues, and compares them with caller-supplied limits.
+  Supplied meson widths are visible widths; the invisible channel enters
+  the total denominator. Existing released-output audit samples are unchanged.
+  `AxialVectorMediator.invisible_meson_decays()` reuses the model's pole card
+  and couplings. A value of `1.0` marks a meson without a supplied limit.
+
 - **Axial-mediator pair production.** Exact coherent t/u ``v v`` rates enter
   annihilation totals and thermal thresholds, with finite per-pair Møller
   rates at initial threshold. Model-produced helicity densities feed the
