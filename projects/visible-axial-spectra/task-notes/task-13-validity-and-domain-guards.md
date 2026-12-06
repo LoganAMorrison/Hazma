@@ -58,6 +58,10 @@ Closed and symmetry-inactive sources return exact zeros before range,
 mixing and unavailable-yield checks. In particular the spectrum adapters
 can enumerate an inactive channel without inventing a normalized yield.
 An absent dark coupling also removes the unmodeled mediator-pair source.
+A zero modeled rate establishes a zero yield only if no active unmodeled
+component is open at that physical invariant energy. Per-channel rates
+retain their declared Task 11 contributions; unavailable pieces still
+prevent a normalized yield.
 
 ## Verification
 
@@ -66,7 +70,10 @@ The integration base is the exact Task 12 review head
 certification and the final Task 11 source-activity, kaon-cancellation and
 missing-phi guards. UV source, tests, manifest, lockfile and Task 12 evidence
 are unchanged from that base. Both UV and domain APIs and documentation
-are retained.
+are retained. The Task 12 squash `b99b799ea98d8c0970a9f59e0ab029a9f1d8f677`
+has the identical tree `209c00d73675ab81c53eeb5c67b3d2c51505d46d` as this
+integration base. The squash-based PR and original integration receipt
+therefore refer to the same source tree.
 
 The extension was rebuilt with `test-probes` in an isolated environment.
 Imports resolve inside this checkout, and public runtime annotations
@@ -77,8 +84,14 @@ private scratch outside the checkout.
 python -m pytest -n 0 -q test/axial_vector_mediator
 ```
 
-The focused run passed `241 passed, 9 warnings in 21.87s`. It includes the
-unchanged upstream model tests, all 28 UV tests and the domain tests. The
+The focused review-response run reported:
+
+```text
+315 passed, 8 warnings in 17.62s
+```
+
+It includes the unchanged upstream model tests, all 28 UV tests and the
+domain tests. The
 ChPT vector three-pion declaration uses the common pion mass; the RChT
 declaration retains the physical charged-pion threshold.
 
@@ -90,12 +103,16 @@ scripts/agents/preflight.sh \
   --md "CHANGELOG.md projects/visible-axial-spectra/PLAN.md projects/visible-axial-spectra/task-notes/README.md projects/visible-axial-spectra/task-notes/task-13-validity-and-domain-guards.md"
 ```
 
-The complete gate passed all formatting, delta lint, Rust, Python, import,
-Markdown and forbidden-token checks. Its exact Python summary is:
+The complete review-response gate passed all formatting, delta lint, Rust,
+Python, import, Markdown and forbidden-token checks. Its exact summary is:
 
 ```text
-3158 passed, 16 skipped, 12 warnings, 127 subtests passed in 182.33s (0:03:02)
+3232 passed, 16 skipped, 12 warnings, 127 subtests passed in 99.33s (0:01:39)
 ```
+
+This response changes only Python gating, tests and documentation. Rust
+sources are unchanged, so the existing rebuilt `test-probes` extension
+serves this verification without another rebuild.
 
 The dedicated
 tests cover every declaration's threshold and cap, shaped arrays, each
@@ -103,6 +120,25 @@ quality caveat, each user coupling's perturbativity warning, the mixing
 boundary and vector-dark-matter bypass, rest-frame yield stages, boosted
 decays with lab energy above the cap, and width overrides. Existing axial
 suites pin the unchanged amplitudes and yield kernels.
+
+## Review response
+
+- **F1 accepted:** continuum and resolved-photon zero shortcuts consult the
+  declaration-driven missing-source openings. An active open strange-vector
+  phi or isoscalar-axial transverse eta-pion contribution cannot fabricate
+  a zero yield merely because its modeled rate pieces vanish. Raw/binned
+  kernels, photon and positron adapters, both theories, exact thresholds,
+  inactive sources and known modeled p-wave zeros have regression coverage.
+- **F3 not reproduced:** the actual visible-width path excludes `g g`.
+  Neutral three-pion decay densities vanish without a support check, while
+  the charged ChPT transverse source correctly prevents a width above
+  600 MeV. Two direct width-path tests pin these distinctions; no width
+  implementation change is needed.
+- **F5 clarified:** flags describe one source each. Channel and total support
+  require every active open component to be supported; yield-stage kernel
+  availability is an additional requirement.
+- **F8 reconciled:** the recorded integration base and Task 12 squash have
+  the identical tree, as recorded above.
 
 ## Numerical impact
 

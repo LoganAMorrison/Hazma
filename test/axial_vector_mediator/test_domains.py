@@ -446,3 +446,129 @@ def test_rcht_strange_three_pion_provider_is_unavailable_without_changing_chpt()
     chpt = model(gvss=0.01, gaxx=0.0, mv=450.0)
     assert chpt.annihilation_sigma_v_funcs()["pi pi pi0"](500.0) == 0.0
     assert chpt.annihilation_sigma_v(500.0)["total"] >= 0.0
+
+
+_UNMODELED_YIELD_ROWS = [
+    d
+    for theory in ("chpt", "rcht")
+    for d in domain_declarations(theory)
+    if d.source in ("vector_strange", "axial_transverse")
+]
+_YIELD_PATHS = (
+    "continuum",
+    "continuum_counts",
+    "photon",
+    "positron",
+    "resolved",
+    "resolved_counts",
+)
+
+
+def _channel_yield(
+    m: AxialVectorMediator, channel: str, path: str, e_cm: float
+) -> np.ndarray:
+    points = np.array([10.0, 20.0])
+    edges = np.array([1.0, 10.0, 20.0])
+    if path == "continuum":
+        return m._continuum(channel, "photon", points, e_cm, binned=False)
+    if path == "continuum_counts":
+        return m._continuum(channel, "photon", edges, e_cm, binned=True)
+    if path == "photon":
+        return np.asarray(m._spectrum_funcs()[channel](points, e_cm))
+    if path == "positron":
+        return np.asarray(m._positron_spectrum_funcs()[channel](points, e_cm))
+    if path == "resolved":
+        return m._radiation(channel, points, e_cm, 1.0, binned=False)
+    return m._radiation(channel, edges, e_cm, 1.0, binned=True)
+
+
+@pytest.mark.parametrize("d", _UNMODELED_YIELD_ROWS)
+@pytest.mark.parametrize("path", _YIELD_PATHS)
+def test_unmodeled_open_sources_refuse_per_channel_yields(
+    d: DomainDeclaration, path: str
+) -> None:
+    m = source_model(d)
+    m.gaxx = 0.0
+    q = d.threshold_mev + 50.0
+    flag = next(
+        f for f in m.domain_flags(q)[d.channel] if f.declaration.source == d.source
+    )
+    assert flag.active and flag.open and not flag.supported
+    # The modeled pieces stay available and vanish for these source choices.
+    assert m.annihilation_sigma_v_funcs()[d.channel](q) == 0.0
+    with pytest.raises(UnsupportedDomainError, match="yields are undefined"):
+        _channel_yield(m, d.channel, path, q)
+
+
+@pytest.mark.parametrize("d", _UNMODELED_YIELD_ROWS)
+@pytest.mark.parametrize("path", _YIELD_PATHS)
+def test_unmodeled_yield_zero_requires_closed_or_inactive_source(
+    d: DomainDeclaration, path: str
+) -> None:
+    m = source_model(d)
+    m.gaxx = 0.0
+    for q in (np.nextafter(d.threshold_mev, -np.inf), d.threshold_mev):
+        values = _channel_yield(m, d.channel, path, q)
+        expected_shape = (1, 2) if path.startswith("continuum") else (2,)
+        assert values.shape == expected_shape
+        np.testing.assert_array_equal(values, np.zeros(expected_shape))
+    q = d.threshold_mev + 50.0
+    m.mx = q / 2.0
+    values = _channel_yield(m, d.channel, path, np.nextafter(q, -np.inf))
+    np.testing.assert_array_equal(values, np.zeros_like(values))
+    # Equality at the DM threshold is physical and cannot fill a missing rate.
+    with pytest.raises(UnsupportedDomainError, match="yields are undefined"):
+        _channel_yield(m, d.channel, path, q)
+    m.gvxx = 0.0
+    values = _channel_yield(m, d.channel, path, q)
+    np.testing.assert_array_equal(values, np.zeros_like(values))
+    m.gvxx = 0.3
+    if d.source == "vector_strange":
+        m.gvss = 0.0
+    else:
+        m.quarks = current()
+    values = _channel_yield(m, d.channel, path, q)
+    np.testing.assert_array_equal(values, np.zeros_like(values))
+
+
+@pytest.mark.parametrize("path", _YIELD_PATHS)
+def test_modeled_p_wave_zero_still_short_circuits_missing_kernel(path: str) -> None:
+    m = model(mx=200.0, gvxx=0.0, gvuu=0.01)
+    q = 2.0 * m.mx
+    assert m.annihilation_sigma_v_funcs()["pi pi"](q) == 0.0
+    values = _channel_yield(m, "pi pi", path, q)
+    np.testing.assert_array_equal(values, np.zeros_like(values))
+    with pytest.raises(UnsupportedDomainError, match="yields are undefined"):
+        _channel_yield(m, "pi pi", path, q + 1.0)
+
+
+@pytest.mark.parametrize("q", [-1.0, np.nan, np.inf])
+@pytest.mark.parametrize("path", ["continuum", "resolved"])
+def test_unmodeled_source_does_not_hide_invalid_invariant_energy(
+    q: float, path: str
+) -> None:
+    m = model(theory="rcht", gvss=0.01, gaxx=0.0)
+    with pytest.raises(ValueError) as error:
+        _channel_yield(m, "pi pi pi0", path, q)
+    assert not isinstance(error.value, UnsupportedDomainError)
+
+
+def test_gamma_gamma_decay_flags_match_actual_visible_width_path() -> None:
+    m = model(mv=1700.0, gacc=0.01, width=None)
+    flag = m.domain_flags(stage="decay")["g g"][0]
+    assert not flag.active and flag.supported and not flag.within_range
+    assert "g g" not in m.partial_widths()
+    assert all(width == 0.0 for width in m._visible_widths().values())
+
+
+def test_neutral_pion_decay_flags_do_not_waive_charged_pion_width_domain() -> None:
+    m = model(mv=700.0, quarks=current(1e-8, -1e-8))
+    flags = m.domain_flags(stage="decay")
+    neutral = flags["pi0 pi0 pi0"][0]
+    assert not neutral.active and neutral.supported
+    transverse, longitudinal = m._densities("pi0 pi0 pi0", np.array([m.mv]), decay=True)
+    np.testing.assert_array_equal(transverse, [0.0])
+    np.testing.assert_array_equal(longitudinal, [0.0])
+    assert not all(f.supported for f in flags["pi pi pi0"])
+    with pytest.raises(UnsupportedDomainError, match="600"):
+        m._visible_widths()

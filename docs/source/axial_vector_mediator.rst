@@ -121,6 +121,12 @@ includes point-current extrapolation. These flags do not test an exact zero-widt
 pole or guarantee a nonzero amplitude. Kernel availability remains in the
 associated ``declaration``.
 
+The flags describe individual sources. A channel is supported only when
+**every active open component** in its tuple is supported; a total requires
+this across all channels. Reading one supported row does not authorize a
+channel with another unsupported component. Yield-stage kernel support
+must also be checked separately in each declaration.
+
 ``model.domain_flags(stage="decay")`` instead uses :math:`q=M_{Z'}` and
 transverse sources alone. It rejects an ``e_cm`` argument: a mediator's
 lab energy does not change the invariant mass of its decay. An explicit

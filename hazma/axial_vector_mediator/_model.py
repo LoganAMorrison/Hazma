@@ -487,8 +487,10 @@ class AxialVectorMediator(TheoryAnn):
         Returns
         -------
         dict of str to tuple of DomainFlags
-            Each channel's source flags. Arrays retain ``e_cm``'s shape;
-            decay flags are scalar. Declarations also expose kernel support.
+            Per-source flags, grouped by channel. Arrays retain ``e_cm``'s
+            shape; decay flags are scalar. Channel support requires every
+            active open component to be supported; total support requires
+            this across all channels. Kernel availability is separate.
         """
         if stage not in ("annihilation", "decay"):
             raise ValueError("stage must be 'annihilation' or 'decay'.")
@@ -1004,6 +1006,14 @@ class AxialVectorMediator(TheoryAnn):
                     f"The {final_state} yields are undefined: {detail}."
                 )
 
+    def _yield_vanishes(self, final_state: str, e_cm: float) -> bool:
+        """Whether the modeled rate establishes an exact-zero channel yield."""
+        if self._sigma_v(final_state, e_cm) != 0.0:
+            return False
+        # An omitted rate cannot establish a zero for an active open source.
+        opening = self._unmodeled_thresholds().get(final_state, np.inf)
+        return e_cm < 2.0 * self._mx or e_cm <= opening
+
     def _continuum(
         self,
         final_state: str,
@@ -1021,7 +1031,7 @@ class AxialVectorMediator(TheoryAnn):
         """
         rows = {"photon": 1, "charged_lepton": 2, "neutrino": 3}[product]
         columns = points.size - 1 if binned else points.size
-        if self._sigma_v(final_state, e_cm) == 0.0:
+        if self._yield_vanishes(final_state, e_cm):
             return np.zeros((rows, columns))
         self._require_hadronic_yield(final_state, e_cm)
         if final_state == "mu mu":
@@ -1239,7 +1249,7 @@ class AxialVectorMediator(TheoryAnn):
         binned: bool,
     ) -> np.ndarray:
         """Return one open final state's resolved photons, as `_continuum` does."""
-        if self._sigma_v(final_state, e_cm) == 0.0:
+        if self._yield_vanishes(final_state, e_cm):
             return np.zeros(points.size - 1 if binned else points.size)
         self._require_hadronic_yield(final_state, e_cm, yield_stage="resolved_photons")
         emission = (parameters.alpha_em, cut)

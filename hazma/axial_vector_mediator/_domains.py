@@ -64,7 +64,10 @@ class DomainFlags:
     ``extrapolated`` marks active open ChPT vector descriptions above their
     quality boundary, independently of the hard ceiling.
     This tests domain support, not accidental amplitude zeros or a singular
-    zero-width pole. Kernel availability remains in ``declaration``.
+    zero-width pole. Each record describes one source. Channel support
+    requires every active open source in its tuple to be supported; total
+    support requires this across all channels. Kernel availability remains
+    in ``declaration`` and must be checked separately for a yield stage.
     """
 
     declaration: DomainDeclaration

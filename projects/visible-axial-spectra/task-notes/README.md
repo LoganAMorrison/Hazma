@@ -131,8 +131,8 @@ focused UV tests. The commands and numerical results are in `task-12-uv-model-
 cards.md`.
 
 Task 13's full preflight on the integrated Task 12 head passed with
-`3158 passed, 16 skipped, 12 warnings, 127 subtests passed`. The combined
-axial, UV-card and domain suite passed 241 focused tests. The commands and
+`3232 passed, 16 skipped, 12 warnings, 127 subtests passed`. The combined
+axial, UV-card and domain suite passed 315 focused tests. The commands and
 invariant-mass, threshold and support contracts are recorded in
 `task-13-validity-and-domain-guards.md`.
 
