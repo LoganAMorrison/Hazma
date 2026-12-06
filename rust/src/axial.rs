@@ -4,12 +4,13 @@
 //! [`crate::kernels::axial_three_pi`] and [`crate::kernels::axial_poles`],
 //! and the batch layout in
 //! [`crate::dispatch::components`]. The callers are the private wrappers in
-//! `hazma/form_factors/axial/`, which validate every argument, broadcast it
-//! and reshape it to `(components, N)`, so each entry point here takes a
+//! `hazma/form_factors/axial/` and `hazma/axial_vector_mediator/`, which
+//! validate, broadcast and reshape inputs as needed. Each entry point takes a
 //! flat batch and returns one value, or one `(components, N)` array, per
-//! sample. The one error raised here, [`tensor_projections`]'s, is a
-//! property of the numbers rather than of the arguments, and its messages
-//! are the public ones.
+//! sample. The hadronic adapters select the two- and three-body kernels
+//! for each final state.
+
+use std::sync::OnceLock;
 
 use num_complex::Complex64;
 use numpy::PyUntypedArrayMethods;
@@ -17,10 +18,14 @@ use numpy::{IntoPyArray, PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2}
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
+use crate::constants::pdg::{MASS_K, MASS_K0, MASS_PI, MASS_PI0};
 use crate::dispatch::{component_major, components};
+use crate::kernels::axial_channels::{TwoBody, VECTOR_POLES, VectorCurrent};
+use crate::kernels::axial_hadronic_three_body as three_body;
 use crate::kernels::axial_poles::{self, InvisibleCut, MesonBlock, Triangles};
 use crate::kernels::axial_tensors::{self, ProjectionError};
 use crate::kernels::axial_three_pi::{Channel, Momenta, ThreePion, angular_rule};
+use crate::kernels::vector_xs::{ALPHA_EM, FPI};
 
 type Projections<'py> = (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>);
 
@@ -358,6 +363,209 @@ fn gamma_gamma_density<'py>(
     values.into_pyarray(py)
 }
 
+static NEUTRAL_THREE_PION_RULE: OnceLock<Vec<(f64, f64)>> = OnceLock::new();
+
+#[derive(Clone, Copy)]
+enum HadronicChannel {
+    TwoBody(TwoBody, f64),
+    ChargedThreePion,
+    NeutralThreePion,
+    EtaPionPair { neutral: bool },
+}
+
+impl HadronicChannel {
+    fn parse(name: &str, mesons: &MesonBlock) -> PyResult<Self> {
+        let channel = match name {
+            "pi pi" => Self::TwoBody(TwoBody::ChargedPions, MASS_PI),
+            "k k" => Self::TwoBody(TwoBody::ChargedKaons, MASS_K),
+            "k0 k0" => Self::TwoBody(TwoBody::NeutralKaons, MASS_K0),
+            "pi0 g" => Self::TwoBody(TwoBody::radiative(0, mesons), mesons.masses[0]),
+            "eta g" => Self::TwoBody(TwoBody::radiative(1, mesons), mesons.masses[1]),
+            "etap g" => Self::TwoBody(TwoBody::radiative(2, mesons), mesons.masses[2]),
+            "pi pi pi0" => Self::ChargedThreePion,
+            "pi0 pi0 pi0" => Self::NeutralThreePion,
+            "eta pi pi" => Self::EtaPionPair { neutral: false },
+            "eta pi0 pi0" => Self::EtaPionPair { neutral: true },
+            _ => {
+                return Err(PyValueError::new_err(format!(
+                    "Unknown hadronic channel {name:?}."
+                )));
+            }
+        };
+        Ok(channel)
+    }
+
+    fn vector_active(self, vector: VectorCurrent, mesons: &MesonBlock, rcht: bool) -> bool {
+        match self {
+            Self::TwoBody(channel, _) => {
+                let weights = channel.source_weights(vector);
+                if rcht {
+                    weights != [0.0; 3]
+                } else {
+                    weights.into_iter().sum::<f64>() != 0.0
+                }
+            }
+            Self::ChargedThreePion => vector.u + vector.d != 0.0,
+            Self::NeutralThreePion => false,
+            Self::EtaPionPair { neutral } => {
+                !neutral && mesons.generators()[1][0] * (vector.u - vector.d) != 0.0
+            }
+        }
+    }
+
+    fn resonances(
+        self,
+        vector: VectorCurrent,
+        axial: [f64; 3],
+        mesons: &MesonBlock,
+    ) -> Vec<(f64, f64)> {
+        match self {
+            Self::TwoBody(channel, _) => [VECTOR_POLES.rho, VECTOR_POLES.omega, VECTOR_POLES.phi]
+                .into_iter()
+                .zip(channel.source_weights(vector))
+                .filter_map(|(pole, weight)| (weight != 0.0).then_some((pole.mass, pole.width)))
+                .collect(),
+            Self::ChargedThreePion => {
+                let mut poles = Vec::new();
+                if self.vector_active(vector, mesons, true) {
+                    poles.push((VECTOR_POLES.omega.mass, VECTOR_POLES.omega.width));
+                }
+                if axial[0] != axial[1] {
+                    poles.push((three_body::A1_MASS, three_body::A1_WIDTH));
+                }
+                poles
+            }
+            Self::EtaPionPair { .. } if self.vector_active(vector, mesons, true) => {
+                vec![(VECTOR_POLES.rho.mass, VECTOR_POLES.rho.width)]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn densities(
+        self,
+        q: f64,
+        vector: VectorCurrent,
+        axial: &[f64; 3],
+        mesons: &MesonBlock,
+        cut: Option<&InvisibleCut>,
+        rcht: bool,
+    ) -> (f64, f64) {
+        match self {
+            Self::TwoBody(channel, mass) => {
+                let fpi = if rcht { mesons.decay_constant } else { FPI };
+                let transverse = channel.transverse(
+                    q,
+                    mass,
+                    channel.source_weights(vector),
+                    fpi,
+                    ALPHA_EM,
+                    rcht.then_some(&VECTOR_POLES),
+                );
+                (transverse, 0.0)
+            }
+            Self::ChargedThreePion => {
+                let pion = if rcht { MASS_PI } else { MASS_PI0 };
+                let masses = [pion, pion, MASS_PI0];
+                let transverse = three_body::box_anomaly(q, masses, vector, None, rcht);
+                if rcht {
+                    let axial = three_body::rcht_three_pion_axial(q, axial[0] - axial[1]);
+                    (transverse + axial.transverse, axial.longitudinal)
+                } else {
+                    (transverse, 0.0)
+                }
+            }
+            Self::NeutralThreePion => {
+                let pion = three_pi(MASS_PI0, mesons.decay_constant, true);
+                // The RChT four-pion mass vertex uses the charged-pion mass.
+                // The virtual pion and the final-state momenta use the
+                // neutral-pion mass.
+                let mass_vertex = if rcht {
+                    (MASS_PI / MASS_PI0).powi(2)
+                } else {
+                    1.0
+                };
+                let g3 = 0.5 * (axial[0] - axial[1]) * mass_vertex;
+                let rule = NEUTRAL_THREE_PION_RULE.get_or_init(|| angular_rule(48));
+                pion.spectral_functions(q, g3, rule)
+            }
+            Self::EtaPionPair { neutral } => {
+                let pion = if neutral { MASS_PI0 } else { MASS_PI };
+                let masses = [pion, pion, mesons.masses[1]];
+                let transverse = if neutral {
+                    0.0
+                } else {
+                    let projection = mesons.generators()[1][0];
+                    three_body::box_anomaly(q, masses, vector, Some(projection), rcht)
+                };
+                let longitudinal =
+                    three_body::eta_longitudinal(q, masses, mesons, axial, cut, neutral);
+                (transverse, longitudinal)
+            }
+        }
+    }
+}
+
+/// Return whether the specified channel couples to the vector source for
+/// this choice of theory. Vector and axial couplings are ordered (u, d, s).
+#[pyfunction]
+fn hadronic_vector_active(
+    channel: &str,
+    vector: [f64; 3],
+    block: Block,
+    rcht: bool,
+) -> PyResult<bool> {
+    let mesons = meson_block(block);
+    let [u, d, s] = vector;
+    let vector = VectorCurrent { u, d, s };
+    Ok(HadronicChannel::parse(channel, &mesons)?.vector_active(vector, &mesons, rcht))
+}
+
+/// Return the RChT pole masses and nominal widths in MeV for the
+/// supplied source, before kinematic and validity filtering.
+#[pyfunction]
+fn hadronic_resonances(
+    channel: &str,
+    vector: [f64; 3],
+    axial: [f64; 3],
+    block: Block,
+) -> PyResult<Vec<(f64, f64)>> {
+    let mesons = meson_block(block);
+    let [u, d, s] = vector;
+    let vector = VectorCurrent { u, d, s };
+    Ok(HadronicChannel::parse(channel, &mesons)?.resonances(vector, axial, &mesons))
+}
+
+/// Return the new channels' spectral densities (A_T, A_L) in MeV² for a
+/// 1-D batch of energies (MeV). For the charged three-pion channel the
+/// ChPT result contains the vector density; its axial density already
+/// has a separate entry point.
+#[pyfunction(signature = (channel, energies, vector, axial, block, cut, rcht))]
+#[allow(clippy::too_many_arguments)]
+fn hadronic_densities<'py>(
+    py: Python<'py>,
+    channel: &str,
+    energies: PyReadonlyArray1<'py, f64>,
+    vector: [f64; 3],
+    axial: [f64; 3],
+    block: Block,
+    cut: Cut,
+    rcht: bool,
+) -> PyResult<Projections<'py>> {
+    let mesons = meson_block(block);
+    let cut = invisible_cut(cut);
+    let [u, d, s] = vector;
+    let vector = VectorCurrent { u, d, s };
+    let channel = HadronicChannel::parse(channel, &mesons)?;
+    Ok(projections(
+        py,
+        energies
+            .as_array()
+            .iter()
+            .map(|&q| channel.densities(q, vector, &axial, &mesons, cut.as_ref(), rcht)),
+    ))
+}
+
 pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(hadronic_tensor, module)?)?;
     module.add_function(wrap_pyfunction!(current_projections, module)?)?;
@@ -372,5 +580,8 @@ pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(pole_invisible_widths, module)?)?;
     module.add_function(wrap_pyfunction!(gamma_gamma_amplitude, module)?)?;
     module.add_function(wrap_pyfunction!(gamma_gamma_density, module)?)?;
+    module.add_function(wrap_pyfunction!(hadronic_vector_active, module)?)?;
+    module.add_function(wrap_pyfunction!(hadronic_densities, module)?)?;
+    module.add_function(wrap_pyfunction!(hadronic_resonances, module)?)?;
     Ok(())
 }

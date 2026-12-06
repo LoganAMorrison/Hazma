@@ -17,9 +17,9 @@ error.
 |---|---|---|---|
 | Master formula vs spin-1 f fbar rate at zero width | 5e-16 relative | `sec:ax-match` | 5 |
 | Master formula vs explicit spinors, all V and A couplings nonzero | 2e-14 relative | `sec:ax-match` | 5 |
-| Pure-vector limit vs Hazma sigma v(pi+ pi-), Gamma(V -> pi pi), Gamma(V -> pi0 gamma) | <= 3e-14 relative | `sec:hazma-pi0g` | 11 |
+| Pure-vector limit vs Hazma sigma v(pi+ pi-), Gamma(V -> pi pi), Gamma(V -> pi0 gamma) | <= 3e-14 relative with matched inputs | `sec:hazma-pi0g` | 11 |
 | a1 fit (m_A = 1230 MeV, Gamma_A = 420 MeV): kappa_A, beta | 0.1539, 0.9408 | `sec:ax-match` | 11 |
-| BR(tau -> pi- pi- pi+ nu), BR(tau -> pi- 2pi0 nu) from the fit | 9.03%, 9.23% (PDG 8.99, 9.26) | `sec:ax-match` | 11 |
+| BR(tau -> pi- pi- pi+ nu), BR(tau -> pi- 2pi0 nu) from the fit, published quadrature | 9.03%, 9.23% (PDG 8.99, 9.26) | `sec:ax-match` | 11 |
 | Mean e+ energy per pi+ at rest, polarized / unpolarized muon | 36.94069288635647 / 38.430221 MeV | `sec:k22` | 6 |
 | Cascade f_eff, A -> pi+ pi- pi0, 600/450 MeV (note: spin-corrected 0.3967, unpolarized 0.4022; Hazma's mass hybrid, Task 9) | 0.4021864 | `tab:spd-cascade` | 9 |
 | Cascade f_eff, A -> pi+ pi- pi0, 900/500 MeV (note: spin-corrected 0.3705, unpolarized 0.3750; Hazma's mass hybrid, Task 9) | 0.3750662 | `tab:spd-cascade` | 9 |
@@ -55,9 +55,13 @@ and not embeddable in the minimal completion.
 | l+ l-, nu nubar | tree level | s/p | exact |
 | Z'Z' | t/u-channel chi exchange only (no dark Higgs) | s | simplified model |
 
-The LO three-pion current of Task 2 is declared to 600 MeV. K Kbar, eta' gamma,
-isoscalar-axial transverse channels and anything above 1.6 GeV are outside the
-resonance model's range.
+The LO axial three-pion current of Task 2 is declared to 600 MeV. The
+resonance two-kaon and eta plus two pion rates are evaluated through
+1.6 GeV with the model quality stated in the table. The included eta'
+photon rate remains order of magnitude. The resonance charged three-pion
+vector kernel implements the omega source in the pinned HLS amplitude.
+The isoscalar-axial transverse directions and energies above 1.6 GeV lie
+outside the model.
 
 ## Map to the integration plan and the gap list
 

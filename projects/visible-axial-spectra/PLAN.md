@@ -125,7 +125,7 @@ the only PyO3 boundary, and each domain registers a `hazma._core` submodule in
 | 8 | `axial_radiation` | `hazma._core.axial_vector_mediator` | model spectrum methods |
 | 9 | `deposition` (fold for the new model only) | `hazma._core.axial_vector_mediator` | `TheoryAnn` adapters |
 | 10 | `axial_overlays` (covariance projection) | `hazma._core.axial` | optional overlay cards |
-| 11 | `axial_channels` | `hazma._core.axial` | channel declarations |
+| 11 | `axial_channels`, `axial_hadronic_three_body` | `hazma._core.axial` | rates, widths and primary lines |
 | 12 | `axial_uv` (neutral mixing, anomaly sums, embeddability) | `hazma._core.axial_vector_mediator` | UV card constructors |
 | 13 | `axial_domains` (one declaration table) | `hazma._core.axial` | domain errors and flags |
 | 14 | `axial_pairs` | `hazma._core.axial_vector_mediator` | model channels |
@@ -325,16 +325,27 @@ shape validation.
 **Scope / implementation notes:** pi+ pi-, K Kbar, pi0 gamma, eta gamma, eta'
 gamma, pi+ pi- pi0 (vector isoscalar and axial isovector including the a1),
 3pi0, eta pi pi, with the validity labels of
-`references/scope-and-acceptance.md`. Port the needed vector-current pieces of
-`hazma/form_factors/vector/` to Rust, with the existing Python implementations
-as parity oracles. The `rcht` axial current uses the a1 fit to tau -> 3 pi nu
-(m_A = 1230 MeV, Gamma_A = 420 MeV, kappa_A = 0.1539, beta = 0.9408).
+`references/scope-and-acceptance.md`. Evaluate chiral point currents and
+HLS source amplitudes in Rust. Use the existing vector mediator as the
+point-current normalization oracle with matched inputs and the amplitude
+assembly of `sec:ax-match` as the HLS oracle. The maintained GeV vector
+model uses its own empirical form-factor fits. The `rcht` axial current
+uses the a1 fit to tau -> 3 pi nu (m_A = 1230 MeV, Gamma_A = 420 MeV,
+kappa_A = 0.1539, beta = 0.9408).
+
+The new channels supply rates, widths, thresholds and primary lines
+where applicable. Existing yield kernels cover the lepton, photon, and
+supported three-pion histories. Cascade and limit calls raise when an
+open channel requires a decay kernel that is unavailable. Task 16 records
+that distinction in the support matrix.
 
 **Deliverable / gate:** The pure-vector limit (G_A = 0) reproduces Hazma's
 vector-mediator sigma v(pi+ pi-), Gamma(V -> pi pi) and Gamma(V -> pi0 gamma) to
-3e-14 relative (note `sec:hazma-pi0g`); the a1 fit gives tau branching ratios
-9.03% and 9.23%; the resonance-to-LO transverse ratio tends to 1 at low energy
-(note `fig:ax-checks`).
+3e-14 relative with matched charged-pion masses and electroweak inputs
+(note `sec:hazma-pi0g`). Reproduce the fitted tau branching ratios of
+9.03% and 9.23% with the published quadrature and check finer integration
+against the independent amplitude. The resonance-to-LO transverse ratio
+tends to 1 at low energy (note `fig:ax-checks`).
 
 ### Task 12 UV model cards
 

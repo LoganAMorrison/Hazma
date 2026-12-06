@@ -17,6 +17,14 @@ user-facing change even when no signature did.
 
 ### Added
 
+- **Hadronic axial-mediator rates and widths** for light-meson pairs,
+  neutral pseudoscalar plus photon, and eta plus two pions. The model
+  accepts light-quark vector couplings and a resonance theory with an
+  axial `a1` contribution to the charged three-pion current. The radiative
+  meson channels include primary photon lines. Continuum and cascade
+  calculations raise when a contributing channel needs an unavailable
+  decay kernel.
+
 - **Neutral axial source primitives** under `hazma.form_factors.axial`:
   immutable current, matching and coverage cards; explicit GeV/MeV conversion;
   covariant hadronic tensors and transverse/source-longitudinal projections;
@@ -40,11 +48,10 @@ user-facing change even when no signature did.
   neutrino couplings from the new `LeptonCouplings`. It returns
   `sigma v_Moller` and `sigma` in MeV^-2 per `chi chibar` pair for `e e`,
   `mu mu`, `tau tau`, the three neutrino pairs, `pi pi pi0`, `pi0 pi0 pi0`
-  and `g g`, together with partial widths, thresholds and resonances. One
-  hadronic theory, `theory="chpt"`, is implemented; `"rcht"` raises
-  `NotImplementedError`. A total rate or width raises while an open final
-  state has no rate (`v v`, and `eta pi pi` for octet or singlet couplings),
-  rather than returning a zero. Existing public values are unchanged.
+  and `g g`, together with partial widths, thresholds and resonances.
+  The initial implementation supported `theory="chpt"`. It raised for
+  a total that required an open channel without a rate, including
+  the mediator pair and the eta-pion channels at that stage.
 - **Rest-frame stable-particle yields of `AxialVectorMediator`.**
   `rest_frame_yields`, `rest_frame_counts` and `rest_frame_lines` return,
   per annihilation into each open final state in the center-of-mass frame,

@@ -8,6 +8,7 @@ from functools import partial
 import numpy as np
 
 from hazma import parameters
+from hazma._core import axial as _axial
 from hazma._core import axial_vector_mediator as _rates
 from hazma.cmb import f_eff_ep, f_eff_g, vx_cmb
 from hazma.form_factors.axial import (
@@ -28,10 +29,36 @@ from ._couplings import LeptonCouplings
 
 _FERMION_PAIRS = ("e e", "mu mu", "tau tau", "ve ve", "vm vm", "vt vt")
 _THREE_PIONS = ("pi pi pi0", "pi0 pi0 pi0")
-#: Final states with no transverse density, which reach the dark matter only
-#: through the axial contact: "g g" by Landau-Yang, and the LO three neutral
-#: pions because only the pion pole produces them.
-_LONGITUDINAL_ONLY = ("pi0 pi0 pi0", "g g")
+_ETA_PION_PAIRS = ("eta pi pi", "eta pi0 pi0")
+_RADIATIVE_MASSES = {
+    "pi0 g": parameters.neutral_pion_mass,
+    "eta g": parameters.eta_mass,
+    "etap g": parameters.eta_prime_mass,
+}
+_HADRONIC_THRESHOLDS = {
+    "pi pi": 2.0 * parameters.charged_pion_mass,
+    "k k": 2.0 * parameters.charged_kaon_mass,
+    "k0 k0": 2.0 * parameters.neutral_kaon_mass,
+    **_RADIATIVE_MASSES,
+    "eta pi pi": parameters.eta_mass + 2.0 * parameters.charged_pion_mass,
+    "eta pi0 pi0": parameters.eta_mass + 2.0 * parameters.neutral_pion_mass,
+}
+_HADRONIC_VECTOR_CEILINGS = {
+    "pi pi": 1000.0,
+    "k k": 1600.0,
+    "k0 k0": 1600.0,
+    "pi0 g": 1100.0,
+    "eta g": 1100.0,
+    "etap g": 1100.0,
+    "pi pi pi0": 1100.0,
+    "eta pi pi": 1600.0,
+}
+_RESONANCE_AXIAL_CEILING = 1600.0
+_RCHT_CHARGED_THREE_PION_THRESHOLD = (
+    2.0 * parameters.charged_pion_mass + parameters.neutral_pion_mass
+)
+#: Final states with only a source-longitudinal response.
+_LONGITUDINAL_ONLY = ("pi0 pi0 pi0", "eta pi0 pi0", "g g")
 _PRODUCTS = ("photon", "positron", "electron_positron", "neutrino")
 _NEUTRINO_FLAVORS = {"ve ve": 0, "vm vm": 1, "vt vt": 2}
 #: The fermion-pair decays with a cascade kernel, by the kernel's lepton name.
@@ -71,8 +98,11 @@ _DEPOSITED = (
 
 def _line_multiplicity(final_state: str, product: str) -> float | np.ndarray | None:
     """Return a final state's primary-line multiplicity of ``product``, if any."""
-    if product == "photon" and final_state == "g g":
-        return 2.0
+    if product == "photon":
+        if final_state == "g g":
+            return 2.0
+        if final_state in _RADIATIVE_MASSES:
+            return 1.0
     if product == "positron" and final_state == "e e":
         return 1.0
     if product == "electron_positron" and final_state == "e e":
@@ -82,6 +112,16 @@ def _line_multiplicity(final_state: str, product: str) -> float | np.ndarray | N
         multiplicity[_NEUTRINO_FLAVORS[final_state]] = 2.0
         return multiplicity
     return None
+
+
+def _line_energy(final_state: str, e_cm: float) -> float:
+    """Return the energy of a primary line in MeV."""
+    recoil_mass = _RADIATIVE_MASSES.get(final_state, 0.0)
+    return (
+        0.5 * (e_cm - recoil_mass) * (1.0 + recoil_mass / e_cm)
+        if recoil_mass
+        else e_cm / 2.0
+    )
 
 
 def _scalar_or_array(value: np.ndarray) -> float | np.ndarray:
@@ -128,7 +168,7 @@ class AxialVectorMediator(TheoryAnn):
 
     The mediator couples as
     :math:`Z'_\mu\bar\chi\gamma^\mu(g_V^\chi + g_A^\chi\gamma_5)\chi`
-    to the dark matter, through the axial light-quark current of ``quarks``
+    to the dark matter, through vector and axial light-quark currents
     to hadrons, and through ``leptons`` to the leptons.
 
     Parameters
@@ -140,22 +180,23 @@ class AxialVectorMediator(TheoryAnn):
     gvxx, gaxx : float
         Dimensionless dark-matter vector and axial couplings.
     quarks : AxialCurrent
-        Axial light-quark source :math:`G_A`. The mediator has no vector
-        coupling to quarks.
+        Axial light-quark source :math:`G_A`.
+    gvuu, gvdd, gvss : float, optional
+        Dimensionless vector couplings to the up, down and strange quarks.
+        Each defaults to zero.
     leptons : LeptonCouplings
         Charged-lepton and neutrino couplings.
     gacc : float
         Dimensionless charm axial coupling, which enters only the
         :math:`\gamma\gamma` triangle.
-    theory : {"chpt"}
-        Hadronic theory: ``"chpt"`` is U(3) LO chiral perturbation theory
-        with the WZW action. ``"rcht"`` (HLS with an :math:`a_1` nonet) is
-        a declared theory without an implementation and raises
-        `NotImplementedError`. One instance uses exactly one theory.
+    theory : {"chpt", "rcht"}
+        ``"chpt"`` uses U(3) LO chiral perturbation theory with the WZW
+        action. ``"rcht"`` uses HLS with an :math:`a_1` nonet. Each instance
+        uses one theory.
     width : float, optional
         Total mediator width in MeV that replaces the sum of
-        `partial_widths`, nonnegative. Required when a mediator decay this
-        model does not compute is open.
+        `partial_widths`, nonnegative. Required when the mediator mass
+        lies beyond the range of a partial-width calculation.
 
     Notes
     -----
@@ -180,19 +221,16 @@ class AxialVectorMediator(TheoryAnn):
     Dirac flux needs, nor the multiplicity of a particle in its final
     state, such as the two photons of ``"g g"``; the consumers apply those.
 
-    The three-pion channels read only the isovector component of
-    ``quarks``: in the isospin limit G parity forbids the octet and singlet
-    directions from reaching three pions. Their LO action has one common
-    pion mass, :data:`hazma.parameters.neutral_pion_mass`, so both open at
-    three times it. They are declared up to 600 MeV, and ``"g g"`` up to
-    1600 MeV; a rate past either raises, unless its couplings make it
-    identically zero. With an axial dark-matter coupling, every rate raises
-    at an energy where a meson-mixing parameter of
-    `AxialMesonPoles.mixing_expansion` exceeds `MIXING_GUARD`, outside the
-    first-order treatment of the poles, and a rate raises on an exact pole
-    of zero width. Totals raise while a final state this model does not
-    compute is open: the mediator pair ``"v v"`` and, for a source with
-    octet or singlet directions, ``eta pi0 pi0`` and ``eta pi pi``.
+    The three-pion axial channels read the isovector component of
+    ``quarks``. The ChPT axial three-pion rates use one common pion mass,
+    :data:`hazma.parameters.neutral_pion_mass`, through 600 MeV. The RChT
+    charged three-pion current uses physical masses through 1600 MeV.
+    The active vector and axial sources of each channel are checked
+    against their own support. With an axial dark-matter coupling, rates
+    raise when a parameter of `AxialMesonPoles.mixing_expansion` exceeds
+    `MIXING_GUARD`, outside the first-order treatment of the poles. Rates
+    also raise on an exact pole of zero width. Totals raise while the
+    mediator-pair channel ``"v v"`` is open.
 
     `rest_frame_yields`, `rest_frame_counts` and `rest_frame_lines` give the
     photon, e⁺, e± and neutrino yields of each final state in the
@@ -208,7 +246,11 @@ class AxialVectorMediator(TheoryAnn):
     `mediator_decay_resolved_photons` and their counts give the
     real-emission photons above an infrared cut.
     `mediator_pair_f_eff` is the CMB deposition efficiency of a mediator
-    pair.
+    pair. The hadronic rates include two mesons, meson-photon final states,
+    and eta plus two pions. `rest_frame_lines` gives their primary photons where
+    present. The corresponding continuum and cascade yields, along with
+    charged three-pion yields from the RChT or vector current, require
+    decay kernels for those currents and raise while such channels contribute.
     """
 
     def __init__(  # noqa: PLR0913 - the model's parameters
@@ -223,12 +265,11 @@ class AxialVectorMediator(TheoryAnn):
         gacc: float,
         theory: str,
         width: float | None = None,
+        gvuu: float = 0.0,
+        gvdd: float = 0.0,
+        gvss: float = 0.0,
     ) -> None:
-        if theory == "rcht":
-            raise NotImplementedError(
-                "The rcht hadronic theory has no implementation; use theory='chpt'."
-            )
-        if theory != "chpt":
+        if theory not in ("chpt", "rcht"):
             raise ValueError("theory must be 'chpt' or 'rcht'.")
         self._theory = theory
         self._mx = _finite_real(mx, "mx", positive=True)
@@ -236,6 +277,9 @@ class AxialVectorMediator(TheoryAnn):
         self._gvxx = _finite_real(gvxx, "gvxx")
         self._gaxx = _finite_real(gaxx, "gaxx")
         self._gacc = _finite_real(gacc, "gacc")
+        self._gvuu = _finite_real(gvuu, "gvuu")
+        self._gvdd = _finite_real(gvdd, "gvdd")
+        self._gvss = _finite_real(gvss, "gvss")
         self._quarks = self._checked_quarks(quarks)
         self._leptons = self._checked_leptons(leptons)
         if width is not None:
@@ -254,6 +298,7 @@ class AxialVectorMediator(TheoryAnn):
         return (
             f"AxialVectorMediator(mx={self.mx} MeV, mv={self.mv} MeV, "
             f"gvxx={self.gvxx}, gaxx={self.gaxx}, quarks={self.quarks!r}, "
+            f"gvuu={self.gvuu}, gvdd={self.gvdd}, gvss={self.gvss}, "
             f"leptons={self.leptons!r}, gacc={self.gacc}, theory={self.theory!r}, "
             f"width_v={self.width_v} MeV)"
         )
@@ -263,6 +308,9 @@ class AxialVectorMediator(TheoryAnn):
     gvxx = _parameter("gvxx", "Dimensionless dark-matter vector coupling.")
     gaxx = _parameter("gaxx", "Dimensionless dark-matter axial coupling.")
     gacc = _parameter("gacc", "Dimensionless charm axial coupling.")
+    gvuu = _parameter("gvuu", "Dimensionless up-quark vector coupling.")
+    gvdd = _parameter("gvdd", "Dimensionless down-quark vector coupling.")
+    gvss = _parameter("gvss", "Dimensionless strange-quark vector coupling.")
 
     @property
     def quarks(self) -> AxialCurrent:
@@ -351,49 +399,96 @@ class AxialVectorMediator(TheoryAnn):
                 f"The {final_state} rate is declared only up to {q_max} MeV."
             )
 
-    def _densities(
-        self, final_state: str, q: np.ndarray
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """Return ``(A_T, A_L)`` in MeV² of a final state at 1-D energies ``q``."""
-        if self._densities_vanish(final_state):
-            return np.zeros_like(q), np.zeros_like(q)
-        if final_state in _FERMION_PAIRS:
-            mass, vector, axial = self._fermion_pair(final_state)
-            return _rates.fermion_pair_densities(q, mass, vector, axial, 1.0)
+    def _hadronic_vector_active(self, final_state: str) -> bool:
+        vector = (self._gvuu, self._gvdd, self._gvss)
+        return (
+            final_state in _HADRONIC_VECTOR_CEILINGS
+            and any(vector)
+            and _axial.hadronic_vector_active(
+                final_state,
+                vector,
+                self._gamma_gamma.poles._block,
+                self._theory == "rcht",
+            )
+        )
+
+    def _hadronic_axial_active(self, final_state: str) -> bool:
+        c3, c8, c0 = self._quarks.generator_coefficients
         if final_state in _THREE_PIONS:
+            return c3 != 0.0
+        return final_state in _ETA_PION_PAIRS and (c8 != 0.0 or c0 != 0.0)
+
+    def _hadronic_densities(
+        self, final_state: str, q: np.ndarray, *, decay: bool
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Evaluate the active light-quark currents at invariant energies in MeV."""
+        transverse, longitudinal = np.zeros_like(q), np.zeros_like(q)
+        vector = self._hadronic_vector_active(final_state)
+        axial = self._hadronic_axial_active(final_state) and (
+            final_state == "pi pi pi0" or (not decay and self._gaxx != 0.0)
+        )
+        lo_pions = final_state in _THREE_PIONS and self._theory == "chpt"
+        if axial and lo_pions:
             form_factor = self._three_pion_form_factors[final_state]
             self._check_support(final_state, q, form_factor.q_max)
             result = form_factor.spectral_functions(q, self._isovector_quarks())
-        else:
-            self._check_support(final_state, q, self._gamma_gamma.q_max)
-            result = self._gamma_gamma.spectral_functions(
-                q, self._quarks, self._triangles(), invisible=self._invisible_cut()
+            transverse += result.transverse
+            longitudinal += result.source_longitudinal
+        elif axial:
+            self._check_support(final_state, q, _RESONANCE_AXIAL_CEILING)
+        if vector:
+            self._check_support(final_state, q, _HADRONIC_VECTOR_CEILINGS[final_state])
+        if vector or (axial and not lo_pions):
+            quarks = self._quarks
+            kernel_transverse, kernel_longitudinal = _axial.hadronic_densities(
+                final_state,
+                q,
+                (self._gvuu, self._gvdd, self._gvss) if vector else (0.0, 0.0, 0.0),
+                (quarks.gau, quarks.gad, quarks.gas) if axial else (0.0, 0.0, 0.0),
+                self._gamma_gamma.poles._block,
+                None if decay else self._invisible_cut()._kernel,
+                self._theory == "rcht",
             )
+            transverse += kernel_transverse
+            longitudinal += kernel_longitudinal
+        return transverse, longitudinal
+
+    def _densities(
+        self, final_state: str, q: np.ndarray, *, decay: bool = False
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return ``(A_T, A_L)`` in MeV² of a final state at 1-D energies ``q``."""
+        if final_state in _FERMION_PAIRS:
+            mass, vector, axial = self._fermion_pair(final_state)
+            return _rates.fermion_pair_densities(q, mass, vector, axial, 1.0)
+        if final_state != "g g":
+            return self._hadronic_densities(final_state, q, decay=decay)
+        self._check_support(final_state, q, self._gamma_gamma.q_max)
+        result = self._gamma_gamma.spectral_functions(
+            q, self._quarks, self._triangles(), invisible=self._invisible_cut()
+        )
         return (
             np.ascontiguousarray(result.transverse, dtype=float),
             np.ascontiguousarray(result.source_longitudinal, dtype=float),
         )
 
-    def _densities_vanish(self, final_state: str) -> bool:
-        """Whether the Standard Model couplings give a final state no density.
-
-        Such a channel is an exact zero at every energy, so it is neither
-        range-checked nor listed among the thresholds.
-        """
-        if final_state in _FERMION_PAIRS:
-            _, vector, axial = self._fermion_pair(final_state)
-            return vector == 0.0 and axial == 0.0
-        if final_state in _THREE_PIONS:
-            return self._isovector_quarks().gau == 0.0
-        c = self._leptons
-        quarks = (self._quarks.gau, self._quarks.gad, self._quarks.gas)
-        return not any((*quarks, c.gaee, c.gamumu, c.gatautau, self._gacc))
-
     def _rate_vanishes(self, final_state: str) -> bool:
         """Whether a final state's annihilation rate is identically zero."""
         needs_axial = final_state in _LONGITUDINAL_ONLY
-        decoupled = self._gaxx == 0.0 and (needs_axial or self._gvxx == 0.0)
-        return decoupled or self._densities_vanish(final_state)
+        if self._gaxx == 0.0 and (needs_axial or self._gvxx == 0.0):
+            return True
+        if final_state in _FERMION_PAIRS:
+            _, vector, axial = self._fermion_pair(final_state)
+            return vector == 0.0 and axial == 0.0
+        if final_state == "g g":
+            leptons = self._leptons
+            quarks = (self._quarks.gau, self._quarks.gad, self._quarks.gas)
+            return not any(
+                (*quarks, leptons.gaee, leptons.gamumu, leptons.gatautau, self._gacc)
+            )
+        axial = self._hadronic_axial_active(final_state) and (
+            self._gaxx != 0.0 or final_state == "pi pi pi0"
+        )
+        return not axial and not self._hadronic_vector_active(final_state)
 
     def _triangles(self) -> TriangleCouplings:
         c = self._leptons
@@ -421,7 +516,7 @@ class AxialVectorMediator(TheoryAnn):
     @staticmethod
     def list_annihilation_final_states() -> list[str]:
         """Return the annihilation final states this model computes."""
-        return [*_FERMION_PAIRS, *_THREE_PIONS, "g g"]
+        return [*_FERMION_PAIRS, *_THREE_PIONS, "g g", *_HADRONIC_THRESHOLDS]
 
     def _sigma_v(self, final_state: str, e_cm: RealOrRealArray) -> float | np.ndarray:
         energies = _real_array(e_cm, "e_cm")
@@ -489,13 +584,7 @@ class AxialVectorMediator(TheoryAnn):
 
     def _unmodeled_thresholds(self) -> dict[str, float]:
         """Return the opening energies in MeV of final states without a rate."""
-        thresholds = {"v v": 2.0 * self._mv}
-        _, c8, c0 = self._quarks.generator_coefficients
-        if c8 != 0.0 or c0 != 0.0:
-            eta = parameters.eta_mass
-            thresholds["eta pi0 pi0"] = eta + 2.0 * parameters.neutral_pion_mass
-            thresholds["eta pi pi"] = eta + 2.0 * parameters.charged_pion_mass
-        return thresholds
+        return {"v v": 2.0 * self._mv}
 
     def _require_complete_annihilation(self, e_cm: RealOrRealArray) -> None:
         energies = _real_array(e_cm, "e_cm")
@@ -577,32 +666,60 @@ class AxialVectorMediator(TheoryAnn):
         thresholds = {fs: 2.0 * self._fermion_pair(fs)[0] for fs in _FERMION_PAIRS}
         for fs, form_factor in self._three_pion_form_factors.items():
             thresholds[fs] = form_factor.threshold
+        if self._theory == "rcht":
+            thresholds["pi pi pi0"] = _RCHT_CHARGED_THREE_PION_THRESHOLD
         thresholds["g g"] = 0.0
+        thresholds.update(_HADRONIC_THRESHOLDS)
         return {
             fs: threshold
             for fs, threshold in thresholds.items()
             if not self._rate_vanishes(fs)
         }
 
-    def annihilation_resonances(self) -> list[tuple[float, float]]:
-        """Return ``(mass, width)`` in MeV of each annihilation resonance.
+    def _rcht_resonances(self) -> list[tuple[float, float]]:
+        """Return the resonance-current poles that lie in an open channel's range."""
+        if self._gvxx == self._gaxx == 0.0:
+            return []
+        vector = (self._gvuu, self._gvdd, self._gvss)
+        quarks = self._quarks
+        if not any(vector) and quarks.gau == quarks.gad:
+            return []
+        axial = (quarks.gau, quarks.gad, quarks.gas)
+        block = self._gamma_gamma.poles._block
+        poles = set()
+        for fs, vector_ceiling in _HADRONIC_VECTOR_CEILINGS.items():
+            opening = _HADRONIC_THRESHOLDS.get(fs, _RCHT_CHARGED_THREE_PION_THRESHOLD)
+            axial_only = fs == "pi pi pi0" and not self._hadronic_vector_active(fs)
+            ceiling = _RESONANCE_AXIAL_CEILING if axial_only else vector_ceiling
+            poles.update(
+                (mass, width)
+                for mass, width in _axial.hadronic_resonances(fs, vector, axial, block)
+                if opening < mass <= ceiling
+            )
+        return sorted(poles)
 
-        The mediator, and each of the pi0, eta and eta' poles that the
-        ``"g g"`` rate passes through at ``e_cm`` equal to its mass, if the
-        quark source couples to it and that rate does not vanish.
+    def annihilation_resonances(self) -> list[tuple[float, float]]:
+        """Return ``(mass, width)`` in MeV of the mediator and active hadronic poles.
+
+        The poles guide thermal quadrature around narrow peaks.
         """
-        if self._rate_vanishes("g g"):
-            return [(self._mv, self._width_v)]
-        poles = self._gamma_gamma.poles
-        couplings = poles.source_couplings(self._quarks)
-        mesons = [
-            (poles.pion_mass, poles.pion_width),
-            (poles.eta_mass, poles.eta_width),
-            (poles.eta_prime_mass, poles.eta_prime_width),
-        ]
-        return [(self._mv, self._width_v)] + [
-            meson for meson, c in zip(mesons, couplings, strict=True) if c != 0.0
-        ]
+        resonances = [(self._mv, self._width_v)]
+        if not self._rate_vanishes("g g"):
+            poles = self._gamma_gamma.poles
+            couplings = poles.source_couplings(self._quarks)
+            mesons = [
+                (poles.pion_mass, poles.pion_width),
+                (poles.eta_mass, poles.eta_width),
+                (poles.eta_prime_mass, poles.eta_prime_width),
+            ]
+            resonances.extend(
+                meson for meson, c in zip(mesons, couplings, strict=True) if c != 0.0
+            )
+        if self._theory == "rcht":
+            resonances.extend(
+                pole for pole in self._rcht_resonances() if pole not in resonances
+            )
+        return resonances
 
     def partial_widths(self) -> dict[str, float]:
         r"""Return the mediator partial widths and their ``"total"``, in MeV.
@@ -613,20 +730,9 @@ class AxialVectorMediator(TheoryAnn):
         Raises
         ------
         ValueError
-            If a decay this model does not compute is open, or the mediator
-            mass is past a channel's declared range. A model in that case
-            needs the ``width`` argument.
+            If the mediator mass is past a channel's declared range.
+            A model in that case needs the ``width`` argument.
         """
-        unmodeled = [
-            fs
-            for fs, threshold in self._unmodeled_thresholds().items()
-            if fs != "v v" and self._mv > threshold
-        ]
-        if unmodeled:
-            raise ValueError(
-                f"The total width is undefined: {', '.join(unmodeled)} is open "
-                "and this model has no rate for it; pass width."
-            )
         widths = self._visible_widths()
         dm_pair, _ = _rates.fermion_pair_densities(
             np.array([self._mv]), self._mx, self._gvxx, self._gaxx, 1.0
@@ -640,8 +746,8 @@ class AxialVectorMediator(TheoryAnn):
         mv = self._mv
         q = np.array([mv])
         return {
-            fs: float(self._densities(fs, q)[0][0]) / (2.0 * mv)
-            for fs in (*_FERMION_PAIRS, *_THREE_PIONS)
+            fs: float(self._densities(fs, q, decay=True)[0][0]) / (2.0 * mv)
+            for fs in (*_FERMION_PAIRS, *_THREE_PIONS, *_HADRONIC_THRESHOLDS)
         }
 
     def _rate_parts(self, final_state: str, e_cm: float) -> tuple[float, float]:
@@ -681,6 +787,15 @@ class AxialVectorMediator(TheoryAnn):
             if self._sigma_v(fs, e_cm) > 0.0
         ]
 
+    def _require_hadronic_yield(self, final_state: str) -> None:
+        if final_state in _HADRONIC_THRESHOLDS or (
+            final_state == "pi pi pi0"
+            and (self._theory == "rcht" or self._hadronic_vector_active(final_state))
+        ):
+            raise ValueError(
+                f"The {final_state} yields are undefined for this hadronic current."
+            )
+
     def _continuum(
         self,
         final_state: str,
@@ -696,6 +811,7 @@ class AxialVectorMediator(TheoryAnn):
         ``"neutrino"`` and one row for ``"photon"``, with a column per
         energy in ``points``, or per bin between its edges when ``binned``.
         """
+        self._require_hadronic_yield(final_state)
         rows = {"photon": 1, "charged_lepton": 2, "neutrino": 3}[product]
         columns = points.size - 1 if binned else points.size
         if final_state == "tau tau":
@@ -795,8 +911,8 @@ class AxialVectorMediator(TheoryAnn):
         Raises
         ------
         ValueError
-            If ``"tau tau"`` is open, since this model has no tau decay
-            kernels, or if a rate raises at ``e_cm``.
+            If an open channel has no decay kernel for its current,
+            or if a rate raises at ``e_cm``.
 
         Notes
         -----
@@ -853,7 +969,10 @@ class AxialVectorMediator(TheoryAnn):
         for fs in self._open_final_states(e_cm):
             multiplicity = _line_multiplicity(fs, product)
             if multiplicity is not None:
-                lines[fs] = {"energy": e_cm / 2.0, "multiplicity": multiplicity}
+                lines[fs] = {
+                    "energy": _line_energy(fs, e_cm),
+                    "multiplicity": multiplicity,
+                }
         return lines
 
     def rest_frame_counts(
@@ -896,8 +1015,9 @@ class AxialVectorMediator(TheoryAnn):
             selected = np.array(self._product_rows(product, rows))
             multiplicity = _line_multiplicity(fs, product)
             if multiplicity is not None:
-                index = np.searchsorted(points, e_cm / 2.0, side="right") - 1
-                if e_cm / 2.0 == points[-1]:
+                energy = _line_energy(fs, e_cm)
+                index = np.searchsorted(points, energy, side="right") - 1
+                if energy == points[-1]:
                     index = points.size - 2
                 if 0 <= index < points.size - 1:
                     selected[..., index] += multiplicity
@@ -914,6 +1034,7 @@ class AxialVectorMediator(TheoryAnn):
         binned: bool,
     ) -> np.ndarray:
         """Return one open final state's resolved photons, as `_continuum` does."""
+        self._require_hadronic_yield(final_state)
         emission = (parameters.alpha_em, cut)
         if final_state == "tau tau":
             raise ValueError(
@@ -1059,6 +1180,8 @@ class AxialVectorMediator(TheoryAnn):
                 "The tau tau cascade is undefined: this model has no tau decay "
                 "kernels."
             )
+        for fs in decays:
+            self._require_hadronic_yield(fs)
         return (self._mv, energy), helicities, decays
 
     def _cascade(
@@ -1610,7 +1733,14 @@ class AxialVectorMediator(TheoryAnn):
 
     def _gamma_ray_line_energies(self, e_cm: float) -> dict[str, float]:
         """Return the photon energy in MeV of each line final state."""
-        return {"g g": e_cm / 2.0}
+        return {
+            "g g": e_cm / 2.0,
+            **{
+                fs: _line_energy(fs, e_cm)
+                for fs, mass in _RADIATIVE_MASSES.items()
+                if e_cm > mass and self._hadronic_vector_active(fs)
+            },
+        }
 
     def _positron_line_energies(self, e_cm: float) -> dict[str, float]:
         """Return the positron energy in MeV of each line final state."""

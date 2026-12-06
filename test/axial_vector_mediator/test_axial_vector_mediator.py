@@ -17,6 +17,7 @@ from hazma.form_factors.axial import (
     TriangleCouplings,
 )
 from hazma.relic_density._thermal_functions import thermal_cross_section
+from hazma.vector_mediator import VectorMediator
 
 
 def _current(gau: float, gad: float, gas: float) -> AxialCurrent:
@@ -195,7 +196,14 @@ def test_arrays_in_arrays_out() -> None:
 def test_thresholds_and_resonances() -> None:
     model = _model(quarks=HYPERCHARGE)
     thresholds = model.annihilation_thresholds()
-    assert set(thresholds) == set(model.list_annihilation_final_states())
+    assert set(thresholds) == {
+        *PAIRS,
+        "pi pi pi0",
+        "pi0 pi0 pi0",
+        "g g",
+        "eta pi pi",
+        "eta pi0 pi0",
+    }
     assert thresholds["mu mu"] == 2 * parameters.muon_mass
     assert thresholds["pi0 pi0 pi0"] == 3 * parameters.neutral_pion_mass
     resonances = model.annihilation_resonances()
@@ -238,11 +246,21 @@ def test_three_pions_read_only_the_isovector_component() -> None:
         )
 
 
-def test_rcht_is_declared_but_not_implemented() -> None:
-    with pytest.raises(NotImplementedError, match="rcht"):
-        _model(theory="rcht")
+def test_hadronic_theory_selection() -> None:
     with pytest.raises(ValueError, match="theory"):
         _model(theory="lattice")
+    rcht = _model(theory="rcht")
+    chpt = _model()
+    # Only the resonance current uses physical charged-pion masses.
+    assert chpt.annihilation_sigma_v_funcs()["pi pi pi0"](410.0) > 0.0
+    assert rcht.annihilation_sigma_v_funcs()["pi pi pi0"](410.0) == 0.0
+    threshold = 2.0 * parameters.charged_pion_mass + parameters.neutral_pion_mass
+    assert rcht.annihilation_thresholds()["pi pi pi0"] == threshold
+    assert rcht.annihilation_sigma_v_funcs()["pi pi pi0"](threshold) == 0.0
+    assert rcht.annihilation_sigma_v_funcs()["pi pi pi0"](1200.0) > 0.0
+    assert rcht.annihilation_sigma_v_funcs()["pi0 pi0 pi0"](1200.0) > 0.0
+    with pytest.raises(ValueError, match="declared only up to 1600"):
+        rcht.annihilation_sigma_v_funcs()["pi pi pi0"](1601.0)
 
 
 def test_three_pions_past_their_support_raise() -> None:
@@ -270,19 +288,33 @@ def test_totals_refuse_an_open_mediator_pair() -> None:
     assert model.annihilation_sigma_v(350.0)["total"] > 0.0
 
 
-def test_totals_refuse_eta_pi_pi_for_octet_and_singlet_sources() -> None:
-    opening = parameters.eta_mass + 2 * parameters.neutral_pion_mass
-    model = _model(mx=420.0, mv=1000.0, quarks=HYPERCHARGE, width=5.0)
-    with pytest.raises(ValueError, match="eta pi0 pi0"):
-        model.annihilation_cross_sections(opening + 30.0)
-    with pytest.raises(ValueError, match="eta pi0 pi0"):
-        _model(mv=900.0, quarks=HYPERCHARGE)
-    assert (
-        _model(mx=420.0, mv=1000.0, quarks=ZERO).annihilation_sigma_v(opening + 30.0)[
-            "total"
-        ]
-        > 0.0
+@pytest.mark.parametrize("theory", ["chpt", "rcht"])
+def test_eta_pion_pairs_enter_totals_and_are_longitudinal_for_axial_sources(
+    theory: str,
+) -> None:
+    # Use an isoscalar axial source so the unrelated ChPT isovector cap
+    # does not restrict the eta pi pi gate.
+    quarks = _current(3e-4, 3e-4, 9e-4)
+    model = _model(mx=400.0, mv=1000.0, quarks=quarks, theory=theory)
+    neutral_opening = parameters.eta_mass + 2 * parameters.neutral_pion_mass
+    charged_opening = parameters.eta_mass + 2 * parameters.charged_pion_mass
+    energies = np.array([neutral_opening, 822.0, charged_opening, 850.0])
+    rates = model.annihilation_sigma_v(energies)
+    assert rates["eta pi0 pi0"][0] == 0.0
+    assert np.all(rates["eta pi0 pi0"][1:] > 0.0)
+    assert np.all(rates["eta pi pi"][:-1] == 0.0)
+    assert rates["eta pi pi"][-1] > 0.0
+    assert model.annihilation_thresholds()["eta pi pi"] == charged_opening
+    assert model.annihilation_thresholds()["eta pi0 pi0"] == neutral_opening
+    np.testing.assert_array_equal(
+        rates["total"], sum(rate for fs, rate in rates.items() if fs != "total")
     )
+    widths = model.partial_widths()
+    assert widths["eta pi pi"] == widths["eta pi0 pi0"] == 0.0
+    model.gaxx = 0.0
+    assert "eta pi pi" not in model.annihilation_thresholds()
+    assert "eta pi0 pi0" not in model.annihilation_thresholds()
+    assert model.annihilation_sigma_v(850.0)["eta pi pi"] == 0.0
 
 
 def test_rates_reject_points_past_the_mixing_guard() -> None:
@@ -571,3 +603,121 @@ def test_meson_poles_leave_the_resonances_with_the_gamma_gamma_rate() -> None:
     assert model.annihilation_resonances() == [(500.0, model.width_v)]
     threshold = model.annihilation_sigma_v_funcs()["e e"](300.0)
     assert thermal_cross_section(1e4, model) == pytest.approx(threshold, rel=5e-4)
+
+
+def test_chpt_vector_pion_widths_and_rate_match_legacy_vector_model() -> None:
+    mx, mv, gvxx = 80.0, 450.0, 0.3
+    gvuu, gvdd, gvss = 0.2, -0.1, 0.04
+    legacy = VectorMediator(mx, mv, gvxx, gvuu, gvdd, gvss, 0.3, 0.5)
+    model = _model(
+        mx=mx,
+        mv=mv,
+        gvxx=gvxx,
+        gaxx=0.0,
+        quarks=ZERO,
+        width=legacy.width_v,
+        gvuu=gvuu,
+        gvdd=gvdd,
+        gvss=gvss,
+    )
+    widths = model.partial_widths()
+    # These widths use the same PDG phase-space masses and pion decay
+    # constant. The tolerance covers only algebraic rearrangement.
+    assert widths["pi pi"] == pytest.approx(legacy.width_v_to_pipi(), rel=3e-14)
+    assert widths["pi0 g"] == pytest.approx(legacy.width_v_to_pi0g(), rel=3e-14)
+    q = np.array([280.0, 300.0, 450.0, 600.0]).reshape(2, 2)
+    s = q**2
+    pion_mass = parameters.charged_pion_mass
+    beta_squared = (1.0 - 2.0 * pion_mass / q) * (1.0 + 2.0 * pion_mass / q)
+    denominator = (s - mv**2) ** 2 + (mv * legacy.width_v) ** 2
+    # Rewrite the legacy cross section times the Moller velocity, with
+    # the same phase-space mass as the width. The published cross-section
+    # kernel's frozen 139.57018 MeV is distinct from the width's 139.57039.
+    reference = (
+        (gvxx * (gvuu - gvdd)) ** 2
+        * beta_squared**1.5
+        * (s + 2.0 * mx**2)
+        / (24.0 * np.pi * denominator)
+    )
+    sigma_v = model.annihilation_sigma_v_funcs()["pi pi"]
+    np.testing.assert_allclose(sigma_v(q), reference, rtol=3e-14, atol=0.0)
+    assert sigma_v(300.0) == sigma_v(q)[0, 1]
+
+
+def test_vector_support_is_checked_only_for_active_currents() -> None:
+    model = _model(mx=200.0, mv=1000.0, quarks=ZERO, gvuu=2e-3, gvdd=2e-3)
+    rates = model.annihilation_sigma_v_funcs()
+    assert rates["pi pi pi0"](650.0) > 0.0
+    with pytest.raises(ValueError, match=r"pi pi pi0.*1100"):
+        rates["pi pi pi0"](1101.0)
+    assert rates["pi pi"](1101.0) == 0.0
+    assert "pi pi" not in model.annihilation_thresholds()
+    width = model.width_v
+    coupling = 1.0e-3
+    model.gvuu = coupling
+    assert model.gvuu == coupling
+    assert model.width_v != width
+
+
+def test_radiative_channels_give_one_primary_photon() -> None:
+    model = _model(mx=200.0, mv=1000.0, quarks=ZERO, gvuu=0.1, gvdd=-0.05, gvss=0.025)
+    energy = 980.0
+    lines = model.rest_frame_lines(energy, product="photon")
+    observation_lines = model.gamma_ray_lines(energy)
+    for fs, mass in (
+        ("pi0 g", parameters.neutral_pion_mass),
+        ("eta g", parameters.eta_mass),
+        ("etap g", parameters.eta_prime_mass),
+    ):
+        assert lines[fs]["multiplicity"] == 1.0
+        expected = (energy**2 - mass**2) / (2.0 * energy)
+        # Equivalent two-body kinematics evaluated by a different expression.
+        assert lines[fs]["energy"] == pytest.approx(expected, rel=3e-14)
+        assert observation_lines[fs]["energy"] == lines[fs]["energy"]
+        assert observation_lines[fs]["bf"] > 0.0
+    assert "pi0 g" not in model.rest_frame_lines(energy, product="neutrino")
+
+
+def test_open_hadronic_channel_without_yields_raises() -> None:
+    model = _model(mx=150.0, mv=300.0, gvuu=0.1, quarks=ZERO)
+    with pytest.raises(ValueError, match=r"pi pi yields are undefined"):
+        model.rest_frame_yields(30.0, 310.0, product="photon")
+    with pytest.raises(ValueError, match=r"pi pi yields are undefined"):
+        model.rest_frame_resolved_photons(30.0, 310.0, cut=1.0)
+    with pytest.raises(ValueError, match=r"pi pi yields are undefined"):
+        model.mediator_decay_yields(
+            30.0, 400.0, product="photon", density=np.eye(3) / 3.0
+        )
+
+
+@pytest.mark.parametrize("theory", ["chpt", "rcht"])
+def test_kaon_pairs_use_the_charged_and_neutral_thresholds(theory: str) -> None:
+    model = _model(mx=400.0, mv=1040.0, theory=theory, quarks=ZERO, gvss=0.1)
+    charged = 2.0 * parameters.charged_kaon_mass
+    neutral = 2.0 * parameters.neutral_kaon_mass
+    assert model.annihilation_thresholds()["k k"] == charged
+    assert model.annihilation_thresholds()["k0 k0"] == neutral
+    rates = model.annihilation_sigma_v(np.array([charged, 990.0, neutral, 1000.0]))
+    assert rates["k k"][0] == 0.0
+    assert np.all(rates["k k"][1:] > 0.0)
+    assert np.all(rates["k0 k0"][:-1] == 0.0)
+    assert rates["k0 k0"][-1] > 0.0
+    widths = model.partial_widths()
+    assert widths["k k"] > 0.0
+    assert widths["k0 k0"] > 0.0
+
+
+def test_rcht_resonances_follow_the_active_current_and_channel_range() -> None:
+    strange = _model(theory="rcht", quarks=ZERO, gvss=0.1)
+    assert strange.annihilation_resonances() == [
+        (strange.mv, strange.width_v),
+        (parameters.phi_mass, 4.249),
+    ]
+
+    axial = _model(theory="rcht", quarks=ISOVECTOR)
+    assert (1230.0, 420.0) in axial.annihilation_resonances()
+    # The vector three-pion density limits the range of the mixed channel.
+    axial.gvuu = 0.1
+    axial.gvdd = 0.1
+    assert (parameters.omega_mass, 8.68) in axial.annihilation_resonances()
+    assert (1230.0, 420.0) not in axial.annihilation_resonances()
