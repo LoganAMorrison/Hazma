@@ -451,10 +451,8 @@ reference file when canonical behavior changes.
 
 ## Closing this project
 
-The complete implementation is verified on a local closing candidate that
-integrates Tasks 12–15. This status does not assert that those candidate commits
-are merged on master or that version 2.4.0 has been published. Optional Task 10
-is deferred to the canonical fitted-input-overlay follow-up.
+The required implementation and closing verification are complete. Optional
+Task 10 is deferred to the canonical fitted-input-overlay follow-up.
 
 The PR that flips this `PLAN.md` `status:` to `Complete` must also bump
 `[project] version` in `pyproject.toml` per the `version_bump:` frontmatter and

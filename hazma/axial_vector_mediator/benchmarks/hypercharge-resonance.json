@@ -68,5 +68,6 @@
     },
     "flavor_shape": "F_Y(s)=1+a*s/mpi^2+b*(s/mpi^2)^2+(Fomega-Frho)/6; pole flavor separation is a model assumption",
     "pion_width_convention": "Combined PrimEx value 7.802 eV quoted in the PrimEx-II abstract, not the single-experiment 7.798 eV result."
-  }
+  },
+  "value_provenance": "references are canonical external comparison values, not default-model predictions; independent ingredient calculations are checked separately."
 }

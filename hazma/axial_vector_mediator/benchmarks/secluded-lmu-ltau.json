@@ -38,18 +38,30 @@
   },
   "reference_source": "projects/visible-axial-spectra/references/scope-and-acceptance.md",
   "references": {
-    "sigma_v_cm3_per_s": 4.355230826002354e-26,
-    "conditional_f_eff": 0.9544662,
-    "BR_ee": 1.9828024975557247e-05,
-    "epsilon": 4.3692860640868245e-07,
-    "planck_p_ann_cm3_per_s_per_GeV": 3.2e-28,
-    "on_shell_planck_ratio": 0.012877923620442,
-    "generic_f_eff": 1.907890068e-05
+    "sigma_v_cm3_per_s": 4.35523e-26,
+    "planck_p_ann_cm3_per_s_per_GeV": 3.2e-28
   },
   "scope": "Zero independent UV kinetic contact; explicit pole couplings use archived loop constants, including the electromagnetic quark current. The public UV constructor evaluates its own declared physical constants; compare its loop and branching within the documented constant differences. Conditional efficiency divides out B(ee). No off-shell VVee or scalar-completion exchange is included. The dedicated pair comparison excludes prompt radiation; the generic f_eff additionally includes supported pair decay photons and direct channels.",
   "density_diagonal": [
     0.5,
     0.0,
     0.5
-  ]
+  ],
+  "archived_loop_inputs": {
+    "epsilon": 4.3692860640868245e-07,
+    "BR_ee": 1.9828024975557247e-05,
+    "source": "Companion reference commit 3d9c6c7, version6/axial_secluded/cmb_results.json; independent archived calculation, not an experimental measurement."
+  },
+  "hazma_regressions": {
+    "sigma_v_cm3_per_s": 4.355230826002354e-26,
+    "conditional_f_eff": 0.9544662,
+    "dedicated_no_prompt_planck_ratio": 0.012877923620442,
+    "dedicated_no_prompt_p_ann_cm3_per_s_per_GeV": 4.1209355585414454e-30,
+    "generic_f_eff": 1.907890068e-05
+  },
+  "uv_matching": {
+    "visible_coupling_over_dark_axial": 0.00390625,
+    "independent_uv_kinetic_contact": 0.0
+  },
+  "value_provenance": "references are rounded canonical acceptance inputs; archived_loop_inputs are independent companion calculations; hazma_regressions pin this implementation and are not independent validation."
 }

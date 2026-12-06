@@ -37,8 +37,9 @@
     "theory": "chpt"
   },
   "reference_source": "projects/visible-axial-spectra/references/scope-and-acceptance.md",
-  "references": {
+  "scope": "Gamma-gamma-only conditional injection at the named line energy, not a meson production-rate prediction. Efficiency tables interpolate linearly in E.",
+  "hazma_regressions": {
     "f_eff": 0.6053788
   },
-  "scope": "Gamma-gamma-only conditional injection at the named line energy, not a meson production-rate prediction. Efficiency tables interpolate linearly in E."
+  "value_provenance": "Hazma regression values for linear-energy deposition tables and the stated injection convention; not independent published predictions."
 }

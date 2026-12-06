@@ -47,6 +47,10 @@ def test_resonance_tree_widths_and_independent_correction_pins() -> None:
     assert corrected["pi0 g"] == pytest.approx(2.77570894652541e-22, rel=1e-12)
     assert budget["dalitz_integral"] == pytest.approx(6.723254628555747, rel=1e-12)
     assert corrected["pi0 e e"] == pytest.approx(1.4449329237461258e-24, rel=1e-12)
+    # Canonical card is rounded to seven significant figures.
+    assert corrected["pi0 e e"] == pytest.approx(
+        card["references"]["dalitz_GeV"], rel=1e-7
+    )
     assert corrected["e e"] / raw["e e"] == pytest.approx(1.0017421145993288, rel=1e-14)
     # Canonical total is rounded; allow its last quoted digit plus threshold error.
     assert budget["corrected_total_GeV"] == pytest.approx(
@@ -62,25 +66,29 @@ def test_resonance_tree_widths_and_independent_correction_pins() -> None:
 @pytest.mark.parametrize(
     "name", ["three-pion-600-450", "three-pion-900-500", "secluded-lmu-ltau"]
 )
-def test_conditional_pair_efficiencies(name: str) -> None:
+def test_hazma_regression_conditional_pair_efficiencies(name: str) -> None:
     card = load_card(name)
     model = make_model(card)
     result = model.mediator_pair_f_eff(density=np.diag(card["density_diagonal"]))
     if name == "secluded-lmu-ltau":
         widths = model.partial_widths()
         branching = widths["e e"] / widths["total"]
-        assert branching == pytest.approx(card["references"]["BR_ee"], rel=1e-7)
+        assert branching == pytest.approx(
+            card["archived_loop_inputs"]["BR_ee"], rel=1e-7
+        )
         result /= branching
     # References are rounded to seven decimal places; quadrature is finer.
-    assert result == pytest.approx(card["references"]["conditional_f_eff"], abs=5e-8)
+    assert result == pytest.approx(
+        card["hazma_regressions"]["conditional_f_eff"], abs=5e-8
+    )
 
 
 @pytest.mark.parametrize("name", ["pi0-line", "eta-line"])
-def test_line_efficiencies(name: str) -> None:
+def test_hazma_regression_line_efficiencies(name: str) -> None:
     card = load_card(name)
     model = make_model(card)
     # Seven-decimal references use Hazma's linear-energy efficiency tables.
-    assert model.f_eff() == pytest.approx(card["references"]["f_eff"], abs=5e-8)
+    assert model.f_eff() == pytest.approx(card["hazma_regressions"]["f_eff"], abs=5e-8)
 
 
 def test_matched_width_rejects_a_form_factor_extrapolation() -> None:
@@ -97,26 +105,34 @@ def test_runtime_support_matrix_is_reproducible() -> None:
             / "projects/visible-axial-spectra/references/generate_support_matrix.py"
         )
     )
-    assert generator["OUTPUT"].read_text() == generator["render"]()
+    assert generator["OUTPUT"].read_text(encoding="utf-8") == generator["render"]()
 
 
-def test_actual_uv_matched_secluded_rate_and_deposition() -> None:
+def test_uv_matched_secluded_references_and_hazma_regressions() -> None:
     result = VERIFIER["secluded_report"]()
-    reference = load_card("secluded-lmu-ltau")["references"]
+    card = load_card("secluded-lmu-ltau")
+    reference = card["hazma_regressions"]
+    archived = card["archived_loop_inputs"]
+    # Rounded canonical reference is independent of the implementation pins.
+    assert result["sigma_v_cm3_per_s"] == pytest.approx(
+        card["references"]["sigma_v_cm3_per_s"], rel=2e-6
+    )
     # Exact t/u rate, independently checked by the spinor tests, roundoff only.
     assert result["sigma_v_cm3_per_s"] == pytest.approx(
         reference["sigma_v_cm3_per_s"], rel=2e-13
     )
     # Public-card constants differ from archived alpha and lepton masses.
-    assert result["epsilon"] == pytest.approx(reference["epsilon"], rel=3e-5)
-    assert result["BR_ee"] == pytest.approx(reference["BR_ee"], rel=7e-5)
+    assert result["epsilon"] == pytest.approx(archived["epsilon"], rel=3e-5)
+    assert result["BR_ee"] == pytest.approx(archived["BR_ee"], rel=7e-5)
     assert result["conditional_f_eff"] == pytest.approx(
         reference["conditional_f_eff"], abs=5e-8
     )
-    assert result["p_ann_cm3_per_s_per_GeV"] == pytest.approx(
-        4.1209355585414454e-30, rel=2e-8
+    assert result["dedicated_no_prompt_p_ann_cm3_per_s_per_GeV"] == pytest.approx(
+        reference["dedicated_no_prompt_p_ann_cm3_per_s_per_GeV"], rel=2e-8
     )
-    assert result["planck_ratio"] == pytest.approx(0.012877923620442, rel=2e-8)
+    assert result["dedicated_no_prompt_planck_ratio"] == pytest.approx(
+        reference["dedicated_no_prompt_planck_ratio"], rel=2e-8
+    )
     # Generic CMB quadrature targets 1e-3 and includes prompt pair photons.
     assert result["generic_f_eff"] == pytest.approx(
         reference["generic_f_eff"], rel=2e-3
@@ -143,8 +159,33 @@ def test_hypercharge_card_matches_the_uv_constructor() -> None:
     explicit = make_model(card)
     matched = uv.build_model(explicit.mx, theory="chpt")
     assert uv.leptons == explicit.leptons
+    assert uv.quarks.gau == explicit.quarks.gau
+    assert uv.quarks.gad == explicit.quarks.gad
+    assert uv.quarks.gas == explicit.quarks.gas
+    assert uv.charm_axial == explicit.gacc
+    assert uv.dark_axial == explicit.gaxx
+    assert uv.dark_vector == explicit.gvxx
+    np.testing.assert_allclose(
+        uv.quark_vector,
+        [explicit.gvuu, explicit.gvdd, explicit.gvss],
+        rtol=1e-15,
+        atol=0.0,
+    )
     # Matching is algebraic; widths agree to floating-point roundoff.
     for channel, width in explicit.partial_widths().items():
         assert matched.partial_widths()[channel] == pytest.approx(
             width, rel=1e-13, abs=0.0
         )
+
+
+@pytest.mark.parametrize("kind", ["wrong_id", "below_threshold", "wrong_current"])
+def test_resonance_recipe_rejects_unsupported_cards(kind: str) -> None:
+    card = load_card("hypercharge-resonance")
+    if kind == "wrong_id":
+        card["id"] = "other"
+    elif kind == "below_threshold":
+        card["model"]["mv"] = 100.0
+    else:
+        card["model"]["gvss"] = 0.0
+    with pytest.raises(ValueError, match="recipe requires"):
+        VERIFIER["resonance_budget"](card)

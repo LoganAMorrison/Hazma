@@ -4,36 +4,46 @@ Axial mediator benchmarks
 The six packaged JSON cards contain explicit low-energy model inputs, units,
 current references and limitations. Read them with ``importlib.resources``;
 no companion research repository is needed at runtime. This tutorial runs
-from the repository root. Its verifier prints an independently checked
+from an editable source checkout. Its verifier prints an independently checked
 component budget without modifying model physics.
 
 .. doctest::
 
    >>> import json
    >>> import runpy
+   >>> from pathlib import Path
+   >>> import hazma
    >>> from importlib.resources import files
    >>> import numpy as np
    >>> from hazma.axial_vector_mediator import UVModelCard, InvisibleMesonDecays
    >>> from hazma.form_factors.axial import AxialCurrent, InvisibleCut
-   >>> helper = runpy.run_path("examples/axial_vector_mediator/verify_benchmarks.py")
+   >>> helper = runpy.run_path(str(Path(hazma.__file__).resolve().parents[1] / "examples/axial_vector_mediator/verify_benchmarks.py"))
    >>> card = helper["load_card"]("hypercharge-resonance")
    >>> explicit = json.loads(files("hazma.axial_vector_mediator").joinpath("benchmarks", "hypercharge-resonance.json").read_text())
    >>> explicit == card
    True
    >>> budget = helper["resonance_budget"](card)
-   >>> f'{budget["raw_model_GeV"]["total"]:.10e}'
-   '1.9128424765e-15'
-   >>> f'{budget["corrected_total_GeV"]:.10e}'
-   '1.9129256950e-15'
-   >>> round(budget["corrected_BR_inv"], 10)
-   0.9749965435
+   >>> bool(np.isclose(budget["raw_model_GeV"]["total"], 1.9128424764844616e-15, rtol=2e-11, atol=0.))
+   True
+   >>> bool(np.isclose(budget["corrected_total_GeV"], card["references"]["corrected_total_GeV"], rtol=1e-10, atol=0.))
+   True
+   >>> bool(np.isclose(budget["corrected_BR_inv"], card["references"]["corrected_BR_inv"], rtol=0., atol=5e-11))
+   True
 
 The raw model widths are tree level. The separate corrected benchmark keeps
 its dark-matter and neutrino widths, applies the massless inclusive vacuum
 :math:`1+3\alpha/(4\pi)` electron correction, uses an empirically normalized
 pion-photon width, and adds the pointlike mediator Dalitz width. The total is
 summed from these components. Invisible branching includes dark matter and
-all three neutrino flavors. None of these corrections is a model option or
+all three neutrino flavors. The raw total and deposition efficiencies are Hazma regression checks,
+not independent published predictions. Card ``references`` contain canonical
+external comparison inputs; ``archived_loop_inputs`` contain independent
+companion calculations, and ``hazma_regressions`` contain implementation
+regression pins. The full-precision rate pin is also a regression; the
+rounded canonical rate is checked separately. Doctest tolerances match the
+threshold-subtraction budget (2e-11), rounded references (1e-10 or stated
+absolute precision), and generic deposition quadrature (2e-3).
+None of these corrections is a model option or
 an external total-width override.
 
 The radiative width uses the **combined PrimEx value 7.802 eV** quoted in the
@@ -73,14 +83,14 @@ checked separately from the identical dark pair-production rate.
    >>> np.allclose(model.mediator_pair_density(), np.diag([.5, 0., .5]))
    True
    >>> secluded = helper["secluded_report"]()
-   >>> f'{secluded["sigma_v_cm3_per_s"]:.10e}'
-   '4.3552308260e-26'
-   >>> round(100 * secluded["planck_ratio"], 6)
-   1.287792
-   >>> round(secluded["conditional_f_eff"], 7)
-   0.9544662
-   >>> f'{secluded["generic_f_eff"]:.4e}'
-   '1.9079e-05'
+   >>> bool(np.isclose(secluded["sigma_v_cm3_per_s"], 4.35523e-26, rtol=2e-6, atol=0.))
+   True
+   >>> bool(np.isclose(secluded["dedicated_no_prompt_planck_ratio"], 0.012877923620442, rtol=2e-8, atol=0.))
+   True
+   >>> bool(np.isclose(secluded["conditional_f_eff"], 0.9544662, rtol=0., atol=5e-8))
+   True
+   >>> bool(np.isclose(secluded["generic_f_eff"], 1.907890068e-5, rtol=2e-3, atol=0.))
+   True
 
 The dedicated no-prompt on-shell pair contribution is :math:`p_{\rm ann}=4.1209355585\times10^{-30}`
 cm³/s/GeV, including the symmetric-Dirac :math:`1/(2m_\chi)` once. The stated
@@ -98,7 +108,11 @@ Conditional cascades and line energies
 --------------------------------------
 
 The three-pion cards use a transverse conditional pair density and Hazma's
-pion mass-hybrid convention, which injects about 2% excess energy; they do not
+pion mass-hybrid convention. Charged-pion muon decays retain polarization.
+The common production mass followed by physical charged-pion decay injects
+about 2% excess energy; its near agreement with older unpolarized efficiencies
+is coincidental, because that excess offsets much of the polarization effect.
+These cards do not
 reproduce the note's energy-conserving spin-corrected values. Inclusive pair
 yields carry ``2B``, not ``B²``. The line cards are gamma-gamma-only injection
 at the named meson line energies, not meson production-rate predictions.
@@ -108,11 +122,11 @@ All efficiencies use tables interpolated linearly in energy.
 
    >>> cascade = helper["load_card"]("three-pion-600-450")
    >>> pair = helper["make_model"](cascade)
-   >>> round(pair.mediator_pair_f_eff(density=np.diag(cascade["density_diagonal"])), 7)
-   0.4021864
+   >>> bool(np.isclose(pair.mediator_pair_f_eff(density=np.diag(cascade["density_diagonal"])), cascade["hazma_regressions"]["conditional_f_eff"], rtol=0., atol=5e-8))
+   True
    >>> line = helper["make_model"](helper["load_card"]("pi0-line"))
-   >>> round(float(line.f_eff()), 7)
-   0.7241273
+   >>> bool(np.isclose(line.f_eff(), 0.7241273, rtol=0., atol=5e-8))
+   True
 
 Invisible meson limits
 ----------------------
@@ -131,8 +145,8 @@ timelike source mixing guard, as explained in ADR-0003.
 
    >>> current = AxialCurrent(.001, -.001, -.001, qcd_scheme="MSbar", scale_mev=2000., provenance="illustrative hypercharge")
    >>> decays = InvisibleMesonDecays(couplings=current, invisible=InvisibleCut(dm_mass=60., dm_axial=1., mediator_mass=2500.))
-   >>> f'{decays.branching_fractions()[0]:.7e}'
-   '3.9513724e-06'
+   >>> bool(np.isclose(decays.branching_fractions()[0], 3.9513724e-6, rtol=1e-7, atol=0.))
+   True
    >>> bool(decays.excluded([4.4e-9, 1., 1.])[0])
    True
 
@@ -154,4 +168,31 @@ polarized decay-radiation kernels and carry inclusive ``2B`` weights.
 RChT charged-three-pion continua/cascades and the missing strange-vector
 phi amplitude remain outside the supported predictions.
 
+ChPT uses the common neutral-pion mass: its charged three-pion threshold is
+:math:`3m_{\pi^0}\simeq404.930` MeV. RChT uses physical charged masses:
+:math:`2m_{\pi^\pm}+m_{\pi^0}\simeq414.118` MeV. A ChPT result in the
+interval between them belongs to the exact-isospin approximation, not the
+physical charged-pion phase space.
+
+``Rate=no`` means a missing source provider; the ``axial_transverse`` and
+``vector_strange`` records explicitly represent those missing components.
+``Transverse=no`` on a modeled longitudinal source instead describes a true
+zero on-shell spin-one width, as for the axial three-neutral-pion source.
+Yield bits describe implemented product kernels, including declared zeros;
+they are distinct from rate and width bits. In particular ``Continuum=yes``
+for ``pi0 g`` or three-neutral-pion states does not supply the missing pi0
+Dalitz e±: their zero e± yield is an explicit modeling omission, not a
+physical absence. Missing provider bits refuse requests for active open
+sources rather than manufacturing zero spectra.
+
 .. include:: axial_support_matrix.rst
+
+Verification commands
+---------------------
+
+Closing verification includes both ``scripts/agents/preflight.sh --closing``
+and the separate global documentation command
+``python -m sphinx -b doctest docs/source <output-directory>``. The latter
+also exercises examples outside this tutorial, including phase space. Use
+an installed editable development environment so Sphinx reads the same
+package metadata and compiled extension as the tests.

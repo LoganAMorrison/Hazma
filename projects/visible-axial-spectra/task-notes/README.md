@@ -1,7 +1,6 @@
 # Visible axial spectra working memory
 
-**Status:** Complete on the local closing candidate; review/merge and
-publication remain separate.
+**Status:** Complete.
 **Project:** visible-axial-spectra
 **Date:** 2026-12-06
 
@@ -24,7 +23,7 @@ publication remain separate.
 | 13 | Validity and domain guards | 5, 11 | Complete | `task-13-validity-and-domain-guards.md` |
 | 14 | Mediator pair channels | 5, 12, 13 | Complete | `task-14-mediator-pairs.md` |
 | 15 | Invisible meson decays | 4, 5 | Complete | `task-15-invisible-meson-decays.md` |
-| 16 | Benchmarks, documentation and closing | 6-9, 11-15 | Complete (local candidate) | `task-16-benchmark-cards.md` |
+| 16 | Benchmarks, documentation and closing | 6-9, 11-15 | Complete | `task-16-benchmark-cards.md` |
 
 ## Findings and decisions
 
@@ -244,18 +243,17 @@ corpus through
 Task" in `task-4-coherent-longitudinal-poles.md`. Neutral poles require the
 axial embedding and cannot use a spin-zero mediator Breit-Wigner replacement.
 
-Task 16's full closing preflight on the locally integrated candidate passed
-with `3412 passed, 16 skipped, 32 warnings, 127 subtests passed`. Global Sphinx
-doctest passes all 49 examples. The six-card wheel/sdist and installed-wheel
+Task 16's review-response closing preflight passed
+with `3415 passed, 16 skipped, 32 warnings, 127 subtests passed`. Global Sphinx
+doctest passes all 51 examples. The six-card wheel/sdist and installed-wheel
 checks pass; the runtime support matrix is reproducible. Detailed numerical
 budgets and gate mapping are in `task-16-benchmark-cards.md`.
 
-## Handoff after local closure
+## Handoff after closure
 
-The Task 16 closing candidate integrates local Tasks 12–15 and passes the
-closing verification recorded in `task-16-benchmark-cards.md`. The complete
-status describes this candidate, not master merge or release publication.
-Read `../learnings/project-retrospective.md` for the durable implementation
-contracts and all seven project-sourced open follow-ups. Task 10 is deferred;
-no required implementation task remains. The orchestrator owns final
-acceptance, commits, review, merge and any separately authorized publication.
+The project is complete for hazma 2.4.0. Read
+`../learnings/project-retrospective.md` for durable implementation contracts,
+limitations and deferred work. Task 10 is deferred; no required implementation
+task remains. Historical verification receipts identify their actual tested
+parent and its equivalent squash commit. Package publication is a separate
+operation, not a project workflow gate.

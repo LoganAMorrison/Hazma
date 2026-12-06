@@ -1,7 +1,7 @@
 # Project learnings: visible axial spectra
 
-This retrospective describes the locally integrated closing candidate. It does
-not assert that the candidate commits are merged on master or published.
+The project is complete for hazma 2.4.0. This retrospective records its
+implementation contracts, approximation limits and deferred work.
 
 ## 1. Implementation reality check
 
@@ -100,3 +100,20 @@ The full open backlog was cross-checked for project-sourced entries:
   a cold partition can reach an unsupported hadronic domain solely to include
   a negligible pair opening. Preserve rejection until an explicit model- and
   temperature-dependent tail bound justifies a narrower integration window.
+
+- [Hadronic decay-kernel completion](../../../docs/followups/todo/axial-hadronic-cascade-kernels.md):
+  group the missing polarized pi0-gamma and RChT charged-three-pion kernels
+  with the energy-conserving mass-convention alternative and unresolved
+  fine-bin threshold e+ normalization issue. Rate and decay support remain
+  separate until those independently checked providers exist.
+
+### Declared exclusions and reference limitations
+
+Off-shell `VVee` and scalar-completion exchange are outside the simplified
+on-shell prediction. Virtual and recoil corrections are beyond the included
+real-emission approximation; its no-prompt Planck comparison is not the full
+research-note bound. The external-meson residue estimate retains its stated
+small-mixing assumption and excludes higher-order dressed external states.
+The narrow-pole relic abundance is external reference only, with an unresolved
+upstream numerical receipt. These are explicit scope or reference limitations,
+not independently reproduced outputs or unfinished required project gates.

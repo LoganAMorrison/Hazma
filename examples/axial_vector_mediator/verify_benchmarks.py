@@ -29,7 +29,7 @@ def load_card(name: str) -> dict:
     return json.loads(
         files("hazma.axial_vector_mediator")
         .joinpath("benchmarks", name + ".json")
-        .read_text()
+        .read_text(encoding="utf-8")
     )
 
 
@@ -44,6 +44,9 @@ def make_model(card: dict) -> AxialVectorMediator:
 def resonance_budget(card: dict) -> dict:
     r"""Calculate raw widths and the separately labeled corrected comparison.
 
+    Only the packaged hypercharge-resonance currents and positive pion/electron
+    phase space are supported.
+
     With h²=64π Γ(π⁰→gammagamma)/mπ³ and e²=4πalpha, the hypercharge anomaly
     coupling is (3 gau/e)h. Two-body phase space gives
     Γπgamma=h²(3 gau)² M³(1-mπ²/M²)³ |F_Y(M²)|²/(96π e²).
@@ -56,6 +59,22 @@ def resonance_budget(card: dict) -> dict:
     in GeV²; the dimensionless integral multiplies Γπgamma alpha/(3π), with no
     pseudoscalar-Dalitz factor of two. A logarithmic variable removes 1/t.
     """
+    if card.get("id") != "hypercharge-resonance":
+        raise ValueError(
+            "The correction recipe requires the hypercharge-resonance card."
+        )
+    c = card["corrections"]
+    if card["model"]["mv"] / 1000.0 <= c["pion_mass_GeV"] + 2 * c["electron_mass_GeV"]:
+        raise ValueError(
+            "The correction recipe requires positive pion/electron phase space."
+        )
+    expected = load_card("hypercharge-resonance")["model"]
+    if any(
+        card["model"][key] != value for key, value in expected.items() if key != "mv"
+    ):
+        raise ValueError(
+            "The correction recipe requires the benchmark hypercharge currents."
+        )
     model = make_model(card)
     raw = {name: width / 1000.0 for name, width in model.partial_widths().items()}
     c = card["corrections"]
@@ -139,7 +158,8 @@ def secluded_report() -> dict:
     inputs = card["model"]
     uv = UVModelCard.secluded_lmu_ltau(
         mediator_mass=inputs["mv"],
-        visible_coupling=inputs["gaxx"] / 256,
+        visible_coupling=inputs["gaxx"]
+        * card["uv_matching"]["visible_coupling_over_dark_axial"],
         dark_axial=inputs["gaxx"],
         qcd_scheme="MSbar",
         scale_mev=2000.0,
@@ -157,8 +177,8 @@ def secluded_report() -> dict:
     p_ann_mev = physical_rate * efficiency / (2 * model.mx)
     return dict(
         sigma_v_cm3_per_s=physical_rate,
-        p_ann_cm3_per_s_per_GeV=1000 * p_ann_mev,
-        planck_ratio=p_ann_mev / p_ann_planck_temp_pol_lensing_bao,
+        dedicated_no_prompt_p_ann_cm3_per_s_per_GeV=1000 * p_ann_mev,
+        dedicated_no_prompt_planck_ratio=p_ann_mev / p_ann_planck_temp_pol_lensing_bao,
         conditional_f_eff=efficiency / branching,
         dedicated_pair_f_eff=efficiency,
         generic_f_eff=float(model.f_eff()),

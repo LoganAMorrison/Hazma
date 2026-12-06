@@ -1,6 +1,6 @@
 # Task 16: benchmarks, documentation and closing
 
-**Status:** Complete on the locally integrated closing candidate.
+**Status:** Complete.
 
 ## Exit criteria
 
@@ -12,7 +12,7 @@
   on-shell deposition; available line and cascade ingredients are tested.
 - [x] Generate support documentation from declarations, with a stale-file check.
 - [x] All doctests, full closing preflight and legacy audit pass.
-- [x] Record local closure, minor version and canonical deferred-work handoff.
+- [x] Record project closure, minor version and canonical deferred-work handoff.
 
 ## Findings and decisions
 
@@ -76,12 +76,13 @@ guard and adds no arbitrary numerical cap or runtime change.
 
 ## Verification
 
-Final source base: Task 15 commit
+Historical implementation-closing source: Task 15 commit
 `1adef8ce8bb173b085b1d93afdece741d2b0aa2d`, including exact UV anomaly
 checks, the final public-yield guards and supported pair resolved photons.
 Its on-shell invisible-factory response, implementation, ADR/docs and task evidence
 are preserved. The support-matrix generator emits exactly one final newline.
 
+The following initial receipts precede the PR #142 response recorded below.
 Commands use the dedicated rebuilt Python environment and its pinned test
 requirements. Both package and core import paths were verified inside this
 worktree before the checks; the installed-wheel smoke ran outside the checkout.
@@ -152,6 +153,30 @@ supported modeled per-channel rates remain callable.
 | 15: NA62 coupling limit, exclusion endpoints and caller bounds | `test_invisible.py` |
 | 16: corrected width/BR, shipped cards, doctests, version/changelog | `test_benchmark_cards.py`; Sphinx, packaging and closing-preflight receipts |
 
+## PR #142 review response
+
+Canonical references, independent archived loop inputs and Hazma regression
+pins now have separate card fields. Report keys label no-prompt deposition
+explicitly. Model outputs and regression values are unchanged. Tests pin
+the rounded canonical pair rate separately from implementation regressions,
+and check all hypercharge current/charm/dark inputs directly.
+
+Doctests use scientific tolerances, derive source paths independently of the
+working directory and retain the global Sphinx command as a separate closing
+check. Focused verification passes 14 tests; global documentation passes 51
+examples. Full review-response closing preflight passed with `3415 passed,
+16 skipped, 32 warnings, 127 subtests passed`. Review receipts also cover
+generator reproduction, installed
+wheel/sdist data and the unchanged legacy numerical grid.
+
+The guide explains common versus physical pion thresholds, true longitudinal
+width zeros versus missing-source bits, omitted Dalitz products and polarized
+muon decay in the mass hybrid. The grouped hadronic-kernel follow-up owns the
+missing polarized pi0-gamma/RChT three-pion providers and related mass/bin
+normalization work. Explicit exclusions and external relic provenance remain
+in the retrospective. Live completion status follows repository version
+conventions; historical receipts retain actual tree-equivalent parents.
+
 ## Stale-state sweep
 
 The following is a folded disposition summary, not a verbatim grep transcript.
@@ -163,8 +188,8 @@ Raw receipts are retained with the orchestration validation artifacts.
 | Forward-looking phrases | `rg -n -e 'Task [0-9]+ will' -e 'will be added' -e 'still pending' -e 'today: ?stub' -e currently -e 'In Progress' projects/visible-axial-spectra hazma/axial_vector_mediator` | Historical completed-task records retained; live status/handoff rewritten |
 | Line citations | `python scripts/agents/check_doc_citations.py --changed-vs origin/master` | No out-of-range or ambiguous citations |
 | Counts | Runtime declarations and wheel/sdist inventories | 22 ChPT + 23 RChT rows; six JSON cards in each artifact |
-| Project-sourced backlog | `rg -l 'visible-axial-spectra' docs/followups/todo` | Seven open entries, all represented in retrospective §5 |
-| Status/version | PLAN, working memory, project index, pyproject and changelog | Complete local candidate; 2.4.0; optional Task 10 deferred |
+| Project-sourced backlog | `rg -l 'visible-axial-spectra' docs/followups/todo` | Eight open entries, all represented in retrospective §5 |
+| Status/version | PLAN, working memory, project index, pyproject and changelog | Complete; hazma 2.4.0; optional Task 10 deferred |
 | Numerical impact | Recorded legacy public-output grid | 164 unchanged samples, maximum absolute difference 0.0 |
 | Exit criteria | Mapping above | Every required gate has executable evidence; optional overlay deferred |
 
@@ -174,6 +199,8 @@ as current work status.
 
 ## Handoff
 
-This branch integrates local Task 12–15 candidates. Local implementation and
-verification do not assert master merges or release publication. The
-orchestrator owns acceptance, commits, review and merge.
+The project is complete for hazma 2.4.0. Historical verification used parent
+`1adef8ce8bb173b085b1d93afdece741d2b0aa2d`, whose tree equals squash
+`ebfde024` (both `959b6a30e718dd261ca330173917f89235101941`). That historical
+receipt does not require retaining an unmerged branch or publishing to PyPI.
+The retrospective and canonical backlog own deferred work.

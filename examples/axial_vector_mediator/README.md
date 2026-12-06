@@ -58,3 +58,16 @@ specified energies, not complete meson production predictions. The tests verify
 these available efficiencies; they do not imply additional continuum providers
 or independently reproduce
 relic evolution. See the executable `docs/source/axial_benchmarks.rst` tutorial.
+
+Card value categories are explicit: `references` hold canonical external
+comparison inputs, `archived_loop_inputs` hold independent companion loop
+calculations, and `hazma_regressions` hold implementation regression values.
+Full-precision rate, efficiency and no-prompt deposition pins are regression
+checks, not additional published measurements. The secluded UV recipe states
+`visible_coupling = gaxx / 256`. The report uses
+`dedicated_no_prompt_p_ann_cm3_per_s_per_GeV` and
+`dedicated_no_prompt_planck_ratio`; `generic_f_eff` includes supported prompt
+photons and direct channels. The helper's resonance correction accepts only
+the stated hypercharge card and positive pion/electron phase space.
+The historical `version8` equation receipt identifies the implemented recipe;
+it does not resolve the missing version-11 relic receipt.

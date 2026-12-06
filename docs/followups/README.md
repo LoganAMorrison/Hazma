@@ -60,6 +60,7 @@ cp docs/followups/_template.md docs/followups/todo/<slug>.md
 | [Fit axial-current input overlays with covariance](todo/axial-mediator-fitted-input-overlays.md) | 2026-12-06 | visible-axial-spectra optional Task 10 | project |
 | [Missing strange-vector phi three-pion amplitude](todo/axial-mediator-phi-three-pion-current.md) | 2026-12-06 | visible-axial-spectra Task 11 | project |
 | [Bound thermal tails before omitting a negligible pair threshold](todo/axial-thermal-negligible-pair-threshold-window.md) | 2026-12-06 | visible-axial-spectra Task 14 review | project |
+| [Complete missing hadronic decay kernels](todo/axial-hadronic-cascade-kernels.md) | 2026-12-06 | visible-axial-spectra PR #142 review | project |
 
 ## Promoted / Done / Pruned
 

@@ -37,13 +37,14 @@
     "theory": "chpt"
   },
   "reference_source": "projects/visible-axial-spectra/references/scope-and-acceptance.md",
-  "references": {
-    "conditional_f_eff": 0.3750662
-  },
-  "scope": "Conditional transverse pair cascade; inclusive pair yield carries 2B, not B squared. Hazma mass-hybrid pion decay convention injects approximately 2% excess energy. These are not the note spin-corrected values.",
+  "scope": "Conditional transverse pair cascade; inclusive pair yield carries 2B, not B squared. Hazma mass-hybrid pion decay convention injects approximately 2% excess energy. These are not the note spin-corrected values. Charged-pion muon decays retain polarization. The near agreement with older unpolarized efficiencies is coincidental: the mass-hybrid energy excess offsets much of the polarization effect.",
   "density_diagonal": [
     0.5,
     0.0,
     0.5
-  ]
+  ],
+  "hazma_regressions": {
+    "conditional_f_eff": 0.3750662
+  },
+  "value_provenance": "Hazma regression values for linear-energy deposition tables and the stated injection convention; not independent published predictions."
 }

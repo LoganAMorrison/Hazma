@@ -111,11 +111,11 @@ if __name__ == "__main__":
     arguments = parser.parse_args()
     content = render()
     if arguments.check:
-        if OUTPUT.read_text() != content:
+        if OUTPUT.read_text(encoding="utf-8") != content:
             raise SystemExit(
                 "Support matrix is stale; run this script without --check."
             )
         print("Support matrix matches runtime declarations.")
     else:
-        OUTPUT.write_text(content)
+        OUTPUT.write_text(content, encoding="utf-8")
         print(f"Generated {OUTPUT.name} from runtime declarations.")
