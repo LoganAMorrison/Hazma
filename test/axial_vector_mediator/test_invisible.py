@@ -6,8 +6,17 @@ import numpy as np
 import pytest
 from scipy.optimize import brentq
 
-from hazma.axial_vector_mediator import InvisibleMesonDecays
-from hazma.form_factors.axial import AxialCurrent, AxialMesonPoles, InvisibleCut
+from hazma.axial_vector_mediator import (
+    AxialVectorMediator,
+    InvisibleMesonDecays,
+    LeptonCouplings,
+)
+from hazma.form_factors.axial import (
+    MIXING_GUARD,
+    AxialCurrent,
+    AxialMesonPoles,
+    InvisibleCut,
+)
 
 
 def _current(gau: float, gad: float, gas: float) -> AxialCurrent:
@@ -148,7 +157,7 @@ def test_the_contact_has_no_mediator_pole() -> None:
 
 def test_na62_aligned_current_bound_at_60_mev() -> None:
     # NA62's quoted BR bound is an input, not a runtime experimental table.
-    limit = 4.4e-9
+    limit = [4.4e-9, 1.0, 1.0]
     aligned = _current(1e-3, -1e-3, 0.0)
 
     def ratio(kappa_gev_minus2: float) -> float:
@@ -167,7 +176,7 @@ def test_na62_aligned_current_bound_at_60_mev() -> None:
 
 
 def test_hypercharge_exclusion_window_including_the_ev_endpoint() -> None:
-    limit = 4.4e-9
+    limit = [4.4e-9, 1.0, 1.0]
 
     def ratio(mx: float) -> float:
         return _decays(mx).limit_ratios(limit)[0] - 1.0
@@ -255,3 +264,82 @@ def test_card_is_immutable_and_returned_arrays_do_not_modify_inputs() -> None:
         decays.couplings = _current(0.0, 0.0, 0.0)
     decays.visible_widths[:] = 0.0
     np.testing.assert_array_equal(decays.visible_widths, VISIBLE)
+
+
+def test_timelike_mixing_guard_is_not_an_external_meson_width_cut() -> None:
+    decays = replace(_decays(), invisible=InvisibleCut(60.0, 1.0, POLES.pion_mass))
+    broad = replace(decays, poles=replace(POLES, pion_width=1e6 * POLES.pion_width))
+    narrow_epsilon = decays.poles.mixing_expansion(
+        POLES.pion_mass, decays.couplings, mediator_mass=POLES.pion_mass
+    )
+    broad_epsilon = broad.poles.mixing_expansion(
+        POLES.pion_mass, broad.couplings, mediator_mass=POLES.pion_mass
+    )
+    assert max(narrow_epsilon) > MIXING_GUARD
+    assert max(broad_epsilon) < MIXING_GUARD
+    # At q=m_pi the propagator expansion scales as 1/Gamma_visible. The
+    # external-meson contact has no such denominator, even at M=m_pi.
+    assert narrow_epsilon[0] / broad_epsilon[0] == pytest.approx(1e6, rel=2e-15)
+    np.testing.assert_array_equal(decays.invisible_widths(), broad.invisible_widths())
+    np.testing.assert_allclose(
+        decays.invisible_widths(),
+        WIDTHS_60 * (2500.0 / POLES.pion_mass) ** 4,
+        rtol=2e-14,
+    )
+
+
+def test_single_pi0_limit_does_not_exclude_unconstrained_mesons() -> None:
+    decays = _decays()
+    limits = [4.4e-9, 1.0, 1.0]
+    np.testing.assert_array_equal(decays.excluded(limits), [True, False, False])
+    np.testing.assert_array_equal(
+        decays.limit_ratios(limits)[1:], decays.branching_fractions()[1:]
+    )
+    # A scalar intentionally declares this same bound for all three species.
+    np.testing.assert_array_equal(decays.excluded(4.4e-9), [True, True, False])
+
+
+def test_model_factory_reuses_actual_poles_current_and_dark_parameters() -> None:
+    model = AxialVectorMediator(
+        mx=47.0,
+        mv=2200.0,
+        gvxx=0.17,
+        gaxx=0.73,
+        quarks=HYPERCHARGE,
+        leptons=LeptonCouplings(
+            gvee=0.0,
+            gaee=0.0,
+            gvmumu=0.0,
+            gamumu=0.0,
+            gvtautau=0.0,
+            gatautau=0.0,
+            gnue=0.0,
+            gnumu=0.0,
+            gnutau=0.0,
+        ),
+        gacc=0.0,
+        theory="chpt",
+        width=0.0,
+    )
+    poles = replace(POLES, decay_constant=99.0, mixing_angle_deg=-23.0, eta_width=0.002)
+    model._gamma_gamma = replace(model._gamma_gamma, poles=poles)
+    decays = model.invisible_meson_decays()
+    assert decays.couplings is model.quarks
+    assert decays.poles is model._gamma_gamma.poles is poles
+    assert (
+        decays.invisible == model._invisible_cut() == InvisibleCut(47.0, 0.73, 2200.0)
+    )
+    np.testing.assert_array_equal(
+        decays.invisible_widths(),
+        poles.invisible_widths(model.quarks, decays.invisible),
+    )
+    model.mx = 51.0
+    model.gaxx = -0.4
+    model.mv = 1800.0
+    model.quarks = _current(2e-3, -1e-3, 0.0)
+    updated = model.invisible_meson_decays()
+    assert updated.couplings is model.quarks
+    assert updated.poles is poles
+    assert updated.invisible == InvisibleCut(51.0, -0.4, 1800.0)
+    assert decays.couplings is HYPERCHARGE
+    assert decays.invisible == InvisibleCut(47.0, 0.73, 2200.0)

@@ -37,8 +37,9 @@ Task 15's invisible branching ratios read the same residues.
   `AxialMesonPoles.mixing_expansion` with the guard `MIXING_GUARD = 0.1`
   (note `sec:ax-match`). The exact total, `|s c^T D^-1 c|/M^2`, is at most
   the sum over the three poles, so the per-pole guard can understate it up
-  to threefold. A rate must reject points above the guard; the form factor
-  does not know `M` and cannot.
+  to threefold. A timelike line-shape rate using this truncated source
+  denominator must reject points above the guard; the form factor does not
+  know `M` and cannot.
 - **The meson block is inverted whole.** `D(s)` is the full complex
   `3 x 3` inverse propagator in the physical basis `(pi0, eta, eta')`, with
   the single LO angle `theta_P = -15.4` degrees and a common `f = 92.2` MeV
@@ -64,6 +65,21 @@ Task 15's invisible branching ratios read the same residues.
   residue's physical consequence, which Task 15 bounds, and because a
   line shape near an open pair threshold should carry the width it
   implies.
+- **Standalone invisible widths use the external-meson contact.** Contracting
+  the meson momentum into the Proca propagator gives `k_nu/M^2`, and the
+  on-shell Dirac identity gives the `y_P` and width of `eq:ax-inv`
+  (`sec:ax-inv`, research commit `3d9c6c7`). With physical external pole
+  masses supplied, this leading-order partial width has neither the meson
+  propagator `D^-1(s)` nor a mediator pole at `M = m_P`. The q-point Schur
+  expansion above instead measures the error in an off-shell timelike line
+  shape. At `q = m_P` its `1/Gamma_P` enhancement can be arbitrarily large
+  as the visible width narrows, while the contact partial width is unchanged.
+  It therefore does not define eligibility for this standalone observable.
+  The cited derivation specifies no separate numerical on-shell guard; no
+  such cap is inferred from the line-shape test. Higher-order mixing,
+  external-state residue corrections and a UV physical-pseudoscalar
+  contribution remain outside this leading-contact prediction. The existing
+  timelike rate guards remain in force.
 - **Light quarks reach `gamma gamma` only through the poles.** The
   Bardeen-form WZW has no direct source-photon-photon vertex, so the light
   anomaly is the pole sum, which tends to `N_c sum_q g_A^q Q_q^2` for

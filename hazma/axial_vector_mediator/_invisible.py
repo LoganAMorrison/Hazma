@@ -36,6 +36,17 @@ class InvisibleMesonDecays:
     simplified model with stable, invisible dark matter. A UV completion
     with a physical pseudoscalar can interfere with this contact and needs
     its total residue; these branching fractions do not describe it.
+
+    The widths are the leading on-shell contact prediction at the supplied
+    physical meson masses, not a resummed mixed-system line shape. The
+    ``mixing_expansion(q)`` guard measures the Schur correction dropped from
+    the timelike source propagator. Its enhancement by a narrow visible
+    width at ``q = m_P`` is not an eligibility test for this external-meson
+    partial width, which contains no meson propagator. Higher-order mixing
+    and external-state residue corrections are not included. This distinction
+    follows the Proca contraction and width in the mediator note,
+    ``sec:ax-inv``, ``eq:ax-inv`` (research commit ``3d9c6c7``), and the
+    project's ADR-0003.
     """
 
     couplings: AxialCurrent
@@ -102,6 +113,9 @@ class InvisibleMesonDecays:
         upper_limits : float or array-like, shape (3,)
             Caller-supplied dimensionless bounds in (0, 1], ordered as
             ``mesons``. A scalar applies the same bound to all three mesons.
+            Use 1.0 for a meson with no supplied limit; for a pi0-only bound
+            ``L``, pass ``[L, 1.0, 1.0]``. Scalar broadcasting deliberately
+            asserts a common bound, not a pi0-only measurement.
 
         Returns
         -------

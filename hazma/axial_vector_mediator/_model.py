@@ -30,6 +30,7 @@ from hazma.utils import RealOrRealArray  # noqa: TC001 - annotations resolve at 
 
 from ._couplings import LeptonCouplings
 from ._domains import DomainFlags, domain_declarations
+from ._invisible import InvisibleMesonDecays
 
 _FERMION_PAIRS = ("e e", "mu mu", "tau tau", "ve ve", "vm vm", "vt vt")
 _THREE_PIONS = ("pi pi pi0", "pi0 pi0 pi0")
@@ -654,6 +655,28 @@ class AxialVectorMediator(TheoryAnn):
         c = self._leptons
         return TriangleCouplings(
             electron=c.gaee, muon=c.gamumu, tau=c.gatautau, charm=self._gacc
+        )
+
+    def invisible_meson_decays(self) -> InvisibleMesonDecays:
+        """Return the leading-contact invisible meson decays for this model.
+
+        Returns
+        -------
+        decays : InvisibleMesonDecays
+            Immutable snapshot of the current axial quark couplings, dark
+            mass/coupling and mediator mass, using this instance's pole card.
+            Its pole widths are interpreted as visible widths in MeV.
+
+        Notes
+        -----
+        This standalone on-shell observable does not use the timelike
+        line-shape mixing guard. See :class:`InvisibleMesonDecays` for the
+        leading-order scope and caller-supplied limit convention.
+        """
+        return InvisibleMesonDecays(
+            couplings=self._quarks,
+            invisible=self._invisible_cut(),
+            poles=self._gamma_gamma.poles,
         )
 
     def _invisible_cut(self) -> InvisibleCut:

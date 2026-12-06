@@ -164,6 +164,14 @@ Its 48 focused tests reproduce the NA62 bound and both exclusion endpoints;
 the 164-output legacy audit remains bit-identical. See
 `task-15-invisible-meson-decays.md` for the public width and limit contracts.
 
+Task 15's review response adds the exact model-card factory, documents the
+standalone on-shell contact's guard scope, and tests single-meson limits.
+Its final full-suite gate on frozen source passed with
+`3401 passed, 16 skipped, 16 warnings, 127 subtests passed in 96.01s (0:01:36)`.
+The focused invisible-decay and pole suites passed 99 tests, and the matching
+final 164-output legacy audit remained bit-identical. The earlier Task 15
+receipt above records the pre-review implementation.
+
 ## Open questions
 
 Later tasks must reconcile external photon source prescriptions and identify
@@ -187,6 +195,11 @@ fractions. Limits remain caller inputs, and supplied pole widths are visible
 widths. Read `task-15-invisible-meson-decays.md` for the NA62 inversion and
 exclusion-window gates. Physical-pseudoscalar interference in a UV completion
 is outside this simplified contact prediction.
+`model.invisible_meson_decays()` reuses that instance's poles and couplings.
+The standalone leading on-shell width has no timelike meson propagator;
+ADR-0003 explains why the q-point mixing guard remains a line-shape guard.
+For a single pi0 limit `L`, use `[L, 1.0, 1.0]` to leave eta and eta-prime
+unconstrained.
 
 Task 14 is complete. The `v v` declaration has rate support and the actual
 `2 mv` threshold. Its exact t/u rate and guarded model-produced density feed
