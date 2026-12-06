@@ -87,7 +87,7 @@ python -m pytest -n 0 -q test/axial_vector_mediator
 The focused review-response run reported:
 
 ```text
-315 passed, 8 warnings in 17.62s
+403 passed, 8 warnings in 17.65s
 ```
 
 It includes the unchanged upstream model tests, all 28 UV tests and the
@@ -103,11 +103,11 @@ scripts/agents/preflight.sh \
   --md "CHANGELOG.md projects/visible-axial-spectra/PLAN.md projects/visible-axial-spectra/task-notes/README.md projects/visible-axial-spectra/task-notes/task-13-validity-and-domain-guards.md"
 ```
 
-The complete review-response gate passed all formatting, delta lint, Rust,
-Python, import, Markdown and forbidden-token checks. Its exact summary is:
+The final public-path review-response gate passed on the frozen source,
+with matching before/after source and test hashes. Its exact receipt is:
 
 ```text
-3232 passed, 16 skipped, 12 warnings, 127 subtests passed in 99.33s (0:01:39)
+3320 passed, 16 skipped, 12 warnings, 127 subtests passed in 100.68s (0:01:40)
 ```
 
 This response changes only Python gating, tests and documentation. Rust
@@ -123,22 +123,29 @@ suites pin the unchanged amplitudes and yield kernels.
 
 ## Review response
 
-- **F1 accepted:** continuum and resolved-photon zero shortcuts consult the
-  declaration-driven missing-source openings. An active open strange-vector
-  phi or isoscalar-axial transverse eta-pion contribution cannot fabricate
-  a zero yield merely because its modeled rate pieces vanish. Raw/binned
-  kernels, photon and positron adapters, both theories, exact thresholds,
-  inactive sources and known modeled p-wave zeros have regression coverage.
-- **F3 not reproduced:** the actual visible-width path excludes `g g`.
-  Neutral three-pion decay densities vanish without a support check, while
-  the charged ChPT transverse source correctly prevents a width above
+- **Round 1 F1 accepted:** continuum and resolved-photon zero shortcuts
+  refuse an active open missing contribution even when modeled rate pieces
+  vanish. Per-channel rates retain their declared Task 11 scope.
+- **Round 2 F1 accepted:** all five public `rest_frame_*` APIs reach the
+  shared per-channel missing-source guard before filtering zero modeled
+  rates. Public `spectrum_funcs` and `positron_spectrum_funcs` wrap the
+  inherited functions with the same guard before their early-outs. The
+  existing `e_gams` keyword, scalar/array shapes and known zeros are retained.
+  This adds no rate evaluations and does not impose a new rest-frame
+  condition for `v v`, which is outside the public final-state function list.
+  Actual public-path tests cover both missing-source families, an unrelated
+  nonzero electron channel, nonzero modeled plus missing phi contributions,
+  closed/inactive cases and the unchanged inclusive pair guard.
+- **Round 1 F3 not reproduced:** the actual visible-width path excludes
+  `g g`. Neutral three-pion decay densities vanish without a support check,
+  while the charged ChPT transverse source correctly prevents a width above
   600 MeV. Two direct width-path tests pin these distinctions; no width
   implementation change is needed.
-- **F5 clarified:** flags describe one source each. Channel and total support
-  require every active open component to be supported; yield-stage kernel
-  availability is an additional requirement.
-- **F8 reconciled:** the recorded integration base and Task 12 squash have
-  the identical tree, as recorded above.
+- **Round 1 F5 clarified:** flags describe one source each. Channel and total
+  support require every active open component to be supported; yield-stage
+  kernel availability is an additional requirement.
+- **Round 1 F8 reconciled:** the recorded integration base and Task 12 squash
+  have the identical tree, as recorded above.
 
 ## Numerical impact
 

@@ -572,3 +572,121 @@ def test_neutral_pion_decay_flags_do_not_waive_charged_pion_width_domain() -> No
     assert not all(f.supported for f in flags["pi pi pi0"])
     with pytest.raises(UnsupportedDomainError, match="600"):
         m._visible_widths()
+
+
+_PUBLIC_YIELD_PATHS = (
+    "yields",
+    "counts",
+    "lines",
+    "resolved",
+    "resolved_counts",
+    "photon",
+    "positron",
+)
+
+
+def _public_yield(  # noqa: PLR0911 - distinct public entry points
+    m: AxialVectorMediator, channel: str, path: str, q: float
+) -> object:
+    points = np.array([10.0, 20.0])
+    edges = np.array([1.0, 10.0, 20.0])
+    if path == "yields":
+        return m.rest_frame_yields(points, q, product="photon")
+    if path == "counts":
+        return m.rest_frame_counts(edges, q, product="photon")
+    if path == "lines":
+        return m.rest_frame_lines(q, product="photon")
+    if path == "resolved":
+        return m.rest_frame_resolved_photons(points, q, cut=1.0)
+    if path == "resolved_counts":
+        return m.rest_frame_resolved_photon_counts(edges, q, cut=1.0)
+    if path == "photon":
+        return m.spectrum_funcs()[channel](points, q)
+    return m.positron_spectrum_funcs()[channel](points, q)
+
+
+@pytest.mark.parametrize("d", _UNMODELED_YIELD_ROWS)
+@pytest.mark.parametrize("path", _PUBLIC_YIELD_PATHS)
+def test_real_public_yields_refuse_active_open_missing_contributions(
+    d: DomainDeclaration, path: str
+) -> None:
+    m = source_model(d)
+    m.gaxx = 0.0
+    # An unrelated modeled electron channel must not produce a partial
+    # dictionary that silently omits the missing hadronic contribution.
+    m.leptons = replace(ZERO_LEPTONS, gvee=0.01)
+    q = d.threshold_mev + 50.0
+    assert m.annihilation_sigma_v_funcs()[d.channel](q) == 0.0
+    assert m.annihilation_sigma_v_funcs()["e e"](q) > 0.0
+    with pytest.raises(UnsupportedDomainError, match="yields are undefined"):
+        _public_yield(m, d.channel, path, q)
+
+
+@pytest.mark.parametrize("d", _UNMODELED_YIELD_ROWS)
+@pytest.mark.parametrize("path", _PUBLIC_YIELD_PATHS)
+def test_real_public_yields_preserve_closed_and_inactive_zeros(
+    d: DomainDeclaration, path: str
+) -> None:
+    m = source_model(d)
+    m.gaxx = 0.0
+    # Dictionary APIs must be below every missing opening; per-channel
+    # functions may be queried even if a different channel is incomplete.
+    public_states = set(m.list_annihilation_final_states())
+    opening = min(
+        q for fs, q in m._unmodeled_thresholds().items() if fs in public_states
+    )
+    for q in (np.nextafter(opening, -np.inf), opening):
+        value = _public_yield(m, d.channel, path, q)
+        if isinstance(value, dict):
+            assert value == {}
+        else:
+            np.testing.assert_array_equal(value, np.zeros(2))
+    q = d.threshold_mev + 50.0
+    m.mx = q / 2.0
+    value = _public_yield(m, d.channel, path, np.nextafter(q, -np.inf))
+    if isinstance(value, dict):
+        assert value == {}
+    else:
+        np.testing.assert_array_equal(value, np.zeros(2))
+    m.gvxx = 0.0
+    value = _public_yield(m, d.channel, path, q)
+    if isinstance(value, dict):
+        assert value == {}
+    else:
+        np.testing.assert_array_equal(value, np.zeros(2))
+
+
+@pytest.mark.parametrize("path", _PUBLIC_YIELD_PATHS)
+def test_public_yields_refuse_nonzero_modeled_plus_missing_source(path: str) -> None:
+    m = model(theory="rcht", gvss=0.01, gvuu=0.01, gaxx=0.0)
+    q = 500.0
+    assert m.annihilation_sigma_v_funcs()["pi pi pi0"](q) > 0.0
+    with pytest.raises(UnsupportedDomainError, match="yields are undefined"):
+        _public_yield(m, "pi pi pi0", path, q)
+
+
+@pytest.mark.parametrize("path", _PUBLIC_YIELD_PATHS)
+def test_public_yields_do_not_add_unmodeled_pair_condition(path: str) -> None:
+    m = model(gaxx=0.0)
+    q = 5000.0
+    assert "v v" not in m.list_annihilation_final_states()
+    assert m._unmodeled_thresholds() == {"v v": 2.0 * m.mv}
+    value = _public_yield(m, "e e", path, q)
+    if isinstance(value, dict):
+        assert value == {}
+    else:
+        np.testing.assert_array_equal(value, np.zeros(2))
+    with pytest.raises(UnsupportedDomainError, match="v v"):
+        m.annihilation_sigma_v(q)
+
+
+@pytest.mark.parametrize("factory", ["spectrum_funcs", "positron_spectrum_funcs"])
+@pytest.mark.parametrize("energies", [10.0, np.array([[10.0, 20.0], [30.0, 40.0]])])
+def test_public_wrappers_preserve_zero_energy_shapes(
+    factory: str, energies: float | np.ndarray
+) -> None:
+    m = model(gvxx=0.0, gaxx=0.0)
+    function = getattr(m, factory)()["e e"]
+    value = function(e_gams=energies, e_cm=500.0)
+    np.testing.assert_array_equal(value, np.zeros_like(energies))
+    assert np.shape(value) == np.shape(energies)

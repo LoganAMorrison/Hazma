@@ -978,7 +978,7 @@ class AxialVectorMediator(TheoryAnn):
         return [
             fs
             for fs in self.list_annihilation_final_states()
-            if self._sigma_v(fs, e_cm) > 0.0
+            if not self._yield_vanishes(fs, e_cm)
         ]
 
     def _require_hadronic_yield(
@@ -1006,13 +1006,27 @@ class AxialVectorMediator(TheoryAnn):
                     f"The {final_state} yields are undefined: {detail}."
                 )
 
+    def _require_channel_yield(self, final_state: str, e_cm: float) -> None:
+        """Refuse an active open missing contribution to one channel's yield."""
+        if e_cm < 2.0 * self._mx:
+            return
+        for d in domain_declarations(self._theory):
+            if (
+                d.channel == final_state
+                and not d.rate
+                and e_cm > d.threshold_mev
+                and self._source_active(final_state, d.source, decay=False)
+            ):
+                raise UnsupportedDomainError(
+                    f"The {final_state} yields are undefined: "
+                    f"the {d.source} contribution is unmodeled."
+                )
+
     def _yield_vanishes(self, final_state: str, e_cm: float) -> bool:
         """Whether the modeled rate establishes an exact-zero channel yield."""
-        if self._sigma_v(final_state, e_cm) != 0.0:
-            return False
-        # An omitted rate cannot establish a zero for an active open source.
-        opening = self._unmodeled_thresholds().get(final_state, np.inf)
-        return e_cm < 2.0 * self._mx or e_cm <= opening
+        vanishes = self._sigma_v(final_state, e_cm) == 0.0
+        self._require_channel_yield(final_state, e_cm)
+        return vanishes
 
     def _continuum(
         self,
@@ -1895,6 +1909,44 @@ class AxialVectorMediator(TheoryAnn):
             for fs in decays
         )
         return deposited / (2.0 * self._mx)
+
+    def _guarded_spectrum(
+        self,
+        final_state: str,
+        function: Callable[[RealOrRealArray, float], float | np.ndarray],
+        e_gams: RealOrRealArray,
+        e_cm: float,
+    ) -> float | np.ndarray:
+        e_cm = _finite_real(e_cm, "e_cm")
+        self._require_channel_yield(final_state, e_cm)
+        return function(e_gams, e_cm)
+
+    def spectrum_funcs(
+        self,
+    ) -> dict[str, Callable[[RealOrRealArray, float], float | np.ndarray]]:
+        """Return per-channel photon spectra with missing-source checks.
+
+        Each callable accepts photon energies and invariant energy in MeV
+        and returns dN/dE in MeV⁻¹ with the photon-energy shape. Active open
+        missing contributions raise before the inherited rate-zero shortcut.
+        """
+        return {
+            fs: partial(self._guarded_spectrum, fs, function)
+            for fs, function in super().spectrum_funcs().items()
+        }
+
+    def positron_spectrum_funcs(
+        self,
+    ) -> dict[str, Callable[[RealOrRealArray, float], float | np.ndarray]]:
+        """Return per-channel positron spectra with missing-source checks.
+
+        Callable arguments, units and shapes follow `spectrum_funcs`, with
+        positron energies in place of photon energies.
+        """
+        return {
+            fs: partial(self._guarded_spectrum, fs, function)
+            for fs, function in super().positron_spectrum_funcs().items()
+        }
 
     def _spectrum_funcs(
         self,
