@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "synthetic": true,
+  "input": {
+    "dm_mass_mev": 130.0,
+    "mediator_mass_mev": 300.0,
+    "scale_mev": 1000000.0,
+    "g_s": 0.12,
+    "g_p": 0.18,
+    "g_f": {
+      "e": 0.03,
+      "mu": 0.07
+    }
+  },
+  "constants": {
+    "electron_mass_mev": 0.5109989461,
+    "muon_mass_mev": 105.6583745,
+    "alpha_em": 0.0072971395213076475
+  },
+  "reference": "Dirac two-body spin sums and phase space; constant-width Breit-Wigner; mass-basis lepton triangle",
+  "convention": "sigma v_Moller per distinguishable incoming pair; no population factor",
+  "checks": {
+    "pinned_beta_3_over_5": "passed",
+    "threshold_exact_zero": "passed",
+    "mixed_dark_width_beta_and_beta_cubed": "passed",
+    "pole_inverse_width_squared": "passed"
+  },
+  "git_head": "567c5761b8c6a851b44712b41930e8768aac7c1f",
+  "import_verified": true,
+  "script_sha256": "54ded458c87375c1184b37ed21e7b5eefe4b05d4029c62bbbf5203b55cb5f412",
+  "implementation_status": "passed",
+  "errors": {
+    "width_e e": 3.469446951953614e-18,
+    "width_mu mu": 5.648693318649478e-17,
+    "width_x x": 2.5673907444456745e-16,
+    "width_g g": 9.529120656610879e-22,
+    "width_total": 2.636779683484747e-16,
+    "maximum_rate_relative": 1.0369483049998962e-13,
+    "override_physical_branch_max_absolute": 0.0
+  },
+  "natural_width_mev": 0.26654624334692734,
+  "physical_branching_at_300_mev": {
+    "e e": 0.0403040620112953,
+    "mu mu": 0.15575767881207225,
+    "x x": 0.8039351574887311,
+    "g g": 3.1016879012563007e-06
+  }
+}
