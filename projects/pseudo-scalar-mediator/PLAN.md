@@ -35,7 +35,9 @@ observation interfaces.
 
 ## Numerical impact
 
-The model is additive. Existing released numerical outputs remain unchanged.
+The model is additive. Task 3 also corrects a shared charged-pion
+decay-energy rounding error directly at the three-pion threshold.
+The [changelog](../../CHANGELOG.md) records the measured change.
 Every task runs the axial project's public-output baseline.
 For a new calculation, pin analytic limits or independent numerical
 values at thresholds, off resonance, and near poles as applicable. Record

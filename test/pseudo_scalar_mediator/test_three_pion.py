@@ -11,8 +11,10 @@ import numpy as np
 import pytest
 from scipy.integrate import quad
 
+from hazma.parameters import charged_pion_mass
 from hazma.phase_space import ThreeBody
 from hazma.pseudo_scalar_mediator._three_pion import CHARGED, NEUTRAL, ThreePionCuts
+from hazma.spectra import dnde_photon_charged_pion
 
 MASS = 134.9768
 F = 92.2
@@ -339,6 +341,49 @@ def test_neutral_photon_fold_against_independent_marginal(
             rtol=3e-7,
             atol=1e-12,
         )
+
+
+def test_charged_photons_have_the_rest_limit_at_adjacent_threshold(
+    card: ThreePionCuts,
+) -> None:
+    q = np.nextafter(card.threshold, np.inf)
+    photon = 10.0
+    expected = 2 * dnde_photon_charged_pion(photon, charged_pion_mass)
+    # At this opening all production Lorentz factors tend to one. The
+    # neutral pion's photons are near m_pi0/2, so only the two charged
+    # pions contribute at 10 MeV. The adaptive decay fold requests 1e-8;
+    # 3e-7 allows its numerical rest limit without accepting lost pions.
+    np.testing.assert_allclose(
+        card.stable_yield(q, photon, channel=CHARGED, product="photon"),
+        expected,
+        rtol=3e-7,
+        atol=0,
+    )
+
+
+def test_charged_photon_fold_against_labeled_marginals(card: ThreePionCuts) -> None:
+    q, photon = 450.0, 10.0
+    max_parent = (q**2 - 3 * card.pion_mass**2) / (2 * q)
+    neutral_min = (max_parent - np.sqrt(max_parent**2 - card.pion_mass**2)) / 2
+    assert photon < neutral_min
+    expected = 0.0
+    for node in card.marginal_nodes(q, channel=CHARGED):
+        if node.charge != 0:
+            decay = [
+                dnde_photon_charged_pion(
+                    photon, energy * charged_pion_mass / card.pion_mass
+                )
+                for energy in node.energies
+            ]
+            expected += np.dot(node.weights, decay)
+    # A direct quadrature of each labeled charged marginal is independent
+    # of the adaptive parent fold and its analytic marginal primitives.
+    np.testing.assert_allclose(
+        card.stable_yield(q, photon, channel=CHARGED, product="photon"),
+        expected,
+        rtol=3e-7,
+        atol=0,
+    )
 
 
 @pytest.mark.parametrize(

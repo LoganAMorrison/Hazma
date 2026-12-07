@@ -17,11 +17,11 @@ External pions share the neutral-pion mass by default. The domain extends
 through 600 MeV; it is a restricted tree-level model, without a precision
 error bound or a claim of inclusive hadronic coverage.
 
-The neutral integration is prepared against Task 2 commit
+The neutral integration retains the implementation from Task 2 commit
 `86b09192dae34e96ffeb9e785abdc72715a375eb`. It retains that source's
 shared `_rates._beta` and `_rates._real` helpers and the full inherited
 regression suite, including the one-ULP dark-threshold check.
-Publication and the final integrated preflight remain pending.
+The integrated verification is recorded below.
 
 ## Files and decisions
 
@@ -111,9 +111,58 @@ identical to the stated Task 2 source. The threshold dark cut remains
 `21.903609084219706 MeV^-2` within the independently pinned tolerance.
 
 The new cuts change the new private photon calculation when the matched
-three-pion channels open. No existing released calculation changes:
-all 164 samples in the axial project's public-output baseline are
-bit-identical, with maximum absolute difference zero.
+three-pion channels open. All 164 samples in the axial project's original
+public-output baseline remain bit-identical. That grid does not cover
+the shared charged-pion photon boundary correction described below.
+
+### Charged-pion physical rest-energy boundary
+
+The shared `ThreePionParents::charged_decay_energy` conversion evaluates
+`(m+u)*(m_pi_charged/m)` for nonnegative production kinetic energy `u`.
+At very small `u`, floating-point multiplication can put the physical
+decay energy one ULP below `m_pi_charged`, causing the radiative photon
+kernel to reject that pion. The conversion retains its existing formula
+and clamps its result to at least the physical rest mass. Every
+above-rest converted value is preserved exactly.
+
+At `q=nextafter(3*m_pi0,+inf)` and photon energy 10 MeV, the scalar
+charged-channel yield changes from `0.0017261786042650786` to
+`0.0026254418529715715 MeV^-1`. The independent rest limit is
+`2*dnde_photon_charged_pion(10,m_pi_charged)`
+`=0.0026254418529715736 MeV^-1`. The new Python regression fails on
+the preceding implementation and passes after the rebuilt extension.
+A Rust test checks the same limit for transverse, mixed and longitudinal
+parent weights. An additional 450 MeV photon test directly folds both
+labeled charged-pion marginals with the physical pion kernel, independently
+of the shared adaptive parent's analytic marginal primitives.
+
+The shared correction changes released axial photon predictions near
+the common-mass opening. Public `AxialVectorMediator` observations use
+`mx=150 MeV`, `mv=500 MeV`, fixed width 1 MeV, isovector quark couplings
+`(0.001,-0.001,0)`, zero elementary lepton/vector-quark/charm couplings
+and `theory="chpt"`. At the second representable increment above
+`3*m_pi0`, the charged-channel `rest_frame_yields` at 10 MeV changes:
+
+| Dark couplings | Before [MeV^-1] | After [MeV^-1] |
+| --- | --- | --- |
+| `gvxx=1, gaxx=0` | 0.0021521502578524987 | 0.0026254418529715736 |
+| `gvxx=0, gaxx=1` | 0.002284663178559144 | 0.0026254418529715706 |
+
+The vector-dark example increases by 22.0%. The first representable
+increment has an omitted charged channel in the existing public rate
+path both before and after this correction; the private scalar fold
+provides the independent adjacent-threshold test.
+
+The public comparison covers ten production energies from the adjacent
+opening through 600 MeV, photon/lepton/neutrino energies
+`[1,10,30,70,100] MeV` and bin edges `[1,5,15,40,80,150,300] MeV`.
+It checks `rest_frame_yields`, `rest_frame_counts` and the charged
+`spectrum_funcs` photon observation. Forty of 507 public photon samples
+change, all close to the opening; 2,035 sampled positron, charge-summed
+electron/positron and per-flavor neutrino values are bit-identical.
+All 822 public values at the representative 450, 500 and 600 MeV energies
+are bit-identical, including photons. This is a measured shared-path
+behavior correction, separate from the unchanged original 164-value grid.
 
 ## Verification
 
@@ -133,7 +182,7 @@ modules; it does not replace the final merged-source suite.
 | `.venv/bin/python projects/visible-axial-spectra/references/check_public_impact.py` | 164 values unchanged |
 | `markdownlint --dot projects/pseudo-scalar-mediator/references/three-pion-cuts.md projects/pseudo-scalar-mediator/task-notes/task-3-hadronic-rates-and-yields.md` | Passed |
 
-## Integrated preflight
+## Initial integrated preflight
 
 Run from the worktree with its editable `test-probes` build.
 

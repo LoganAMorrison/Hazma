@@ -392,7 +392,9 @@ impl ThreePionParents {
     /// Return the physical-mass energy in MeV at which a charged pion
     /// produced with `kinetic` energy decays, at the same Lorentz factor.
     fn charged_decay_energy(&self, kinetic: f64) -> f64 {
-        (self.pion_mass + kinetic) * (MASS_PI / self.pion_mass)
+        // Roundoff in the mass conversion must not put a physical decay
+        // below rest when the production kinetic energy is nonnegative.
+        ((self.pion_mass + kinetic) * (MASS_PI / self.pion_mass)).max(MASS_PI)
     }
 
     /// Return the π⁰ photon yield at `probe`, every π⁰ of the state
@@ -625,6 +627,20 @@ mod tests {
             }
             let neutral = ThreePionParents::new(PionChannel::Neutral, q, MASS_PI0, 0.0);
             assert_normalized(&neutral, 1e-10);
+        }
+    }
+
+    #[test]
+    fn charged_photons_have_the_rest_limit_immediately_above_threshold() {
+        let threshold = 3.0 * MASS_PI0;
+        let q = f64::from_bits(threshold.to_bits() + 1);
+        let expected = 2.0 * dnde_photon_charged_pion(10.0, MASS_PI);
+        for fraction in [0.0, 0.37, 1.0] {
+            let pions = Channel::ThreePion(charged(q, fraction));
+            // At the adjacent opening, only the two charged pions give
+            // 10 MeV photons. Both decay at their physical rest limit;
+            // the adaptive fold's requested relative tolerance is 1e-8.
+            assert_close(pions.photons(Probe::Density(10.0)), expected, 3e-7);
         }
     }
 

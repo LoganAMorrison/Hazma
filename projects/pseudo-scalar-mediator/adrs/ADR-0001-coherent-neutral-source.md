@@ -33,7 +33,8 @@ pion mass on the reference card. There are no singlet, gluon or pseudoscalar
 quark-density sources. Treat this declared LO action exactly in the two-state
 inverse; that resummation does not provide higher chiral-order accuracy.
 
-The real-axis support is `0 <= q <= 400 MeV` and strictly `q < 3 m_pi`.
+For the two-cut benchmark, real-axis support is `0 <= q <= 400 MeV`
+and strictly `q < 3 m_pi`.
 Annihilation is physical at `q >= 2 m_chi`; its rate is zero below that
 threshold. This is an exclusive two-photon benchmark with a dark elastic
 cut, not inclusive visible or total-width coverage. It omits three-pion and

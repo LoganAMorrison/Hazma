@@ -23,6 +23,26 @@ The four-pion action is
 `(phi.dphi)²/(2F²)-m²(phi²)²/(8F²)`. Its off-shell pion vertices are
 `V_charged=(x-m²)/F²` and `V_neutral=s/F²`. Gauging the kinetic action
 with the derivative source gives the local mediator contact `-epsilon*V`.
+In these coordinates, with `k=isovector/Lambda`, the covariant derivatives
+are
+
+```text
+D_mu phi3 = d_mu phi3 - k*sigma*d_mu a
+D_mu sigma = d_mu sigma + k*phi3*d_mu a
+D_mu phi1,2 = d_mu phi1,2.
+```
+
+They preserve `sigma²+phi²=F²`. Expanding
+`[(D_mu sigma)²+(D_mu phi)²]/2` gives the cross term
+`k*(d_mu a)*(phi3*d^mu sigma-sigma*d^mu phi3)`. With
+`sigma=F-phi²/(2F)+...`, its quadratic term is
+`-epsilon*(d_mu a)*(d^mu phi3)` and its cubic term is
+`epsilon*(d_mu a)*[(phi²/2)*d^mu phi3-phi3*(phi.d^mu phi)]/F²`.
+For the charged state this contracts to
+`epsilon*q.(2p0-q)/F²=-epsilon*(x-m²)/F²`. For three neutral pions,
+differentiating the three identical fields in
+`-epsilon*(d_mu a)*phi3²*(d^mu phi3)/(2F²)` gives
+`-epsilon*s/F²`. These contacts fix the sign relative to the pion vertices.
 Thus each dimensionless bare column is `b_f=V_f*(-epsilon,1)`.
 Neither component contains a pion propagator. The source response must
 contract this column with the dressed inverse just once.
@@ -147,6 +167,10 @@ Lorentz factor with its physical mass:
 charged pion from being sent below its rest mass. The daughter energy
 budget shifts by `gamma*(m_physical-m_common)` per pion. This is an
 explicit approximation, including in leptonic or deposition applications.
+The shared conversion clamps any sub-rest rounding of a valid nonnegative
+production kinetic energy to the physical pion mass. Its above-rest
+arithmetic is unchanged, preserving the charged-photon rest limit at
+the adjacent three-pion opening.
 No neutral-pion positron or deposition acceptance card is established
 here that would require adding Dalitz decay support.
 
