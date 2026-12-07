@@ -1,0 +1,22 @@
+{
+  "head": "135cd16b6b4dd3f4f45e9ab6287d48bcfa7529c8",
+  "source_state": "committed clean snapshot",
+  "rates_sha256": "09cf5dd8b8855c483655749cd1e5a1029e4a8da0dd8bc1ed576c8a0e6418d1cc",
+  "script_sha256": "3812451250acebe9abb2a66f3f8d2818701fd2957b71f9b046745bb55be47ace",
+  "benchmark": {
+    "m_chi_MeV": 55.0,
+    "m_a_MeV": 250.0,
+    "g_chi": 0.2,
+    "g_e": 0.008,
+    "g_mu": -0.025,
+    "electron_mass_MeV": 0.5109989461,
+    "muon_mass_MeV": 105.6583745
+  },
+  "total_width_MeV": 0.36126058795047666,
+  "oracle_total_width_MeV": 0.3612605879504767,
+  "max_width_relative_residual": 8.881784197001252E-16,
+  "max_rate_relative_residual": 3.907985046680551E-14,
+  "rate_at_threshold_MeV_minus2": 4.851815341161606E-13,
+  "rate_at_pole_MeV_minus2": 7.804683713783504E-7,
+  "checks": "PASS: widths and rates rtol=1e-11, exact muon threshold, incoming s-wave finite"
+}
