@@ -45,8 +45,9 @@ follow-up tracks its separate consumer integration.
   independent deposition-weighted result differed by 8.49e-8 relative.
 - The 164-value public audit and an additional 644 samples across
   23 existing spectra matched bit for bit.
-- Provisional Sphinx doctest passed all 51 existing examples. The final
-  gate uses the integrated task tree.
+- Integrated Sphinx doctest passed 51 examples. HTML rebuilt after
+  the heading and additive-branch clarifications. The Dalitz page
+  emitted no warning in the HTML log.
 
 ## Integrated preflight
 

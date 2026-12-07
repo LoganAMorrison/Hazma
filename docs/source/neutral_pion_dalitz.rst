@@ -1,5 +1,5 @@
 Neutral-pion Dalitz spectra
-==========================
+===========================
 
 ``hazma.spectra.dnde_positron_neutral_pion`` and
 ``hazma.spectra.dnde_photon_neutral_pion_dalitz`` return inclusive,
@@ -7,14 +7,15 @@ branch-weighted single-particle spectra per source pion, in MeV\ :sup:`-1`.
 All energies are laboratory total energies in MeV. Each spectrum integrates
 to :math:`B_D=0.01174`, the PDG 2025 central branching fraction for
 :math:`\pi^0\to\gamma e^+e^-` [PDG]_. The uncertainty is 0.00035.
-This branch is not renormalized with the gamma-gamma branch or other decays.
+The measured branching fraction sets the normalization directly.
 
 The positron and electron marginals are equal. A charge-summed spectrum is
 twice the positron spectrum. Hazma CMB adapters that already multiply an
 input positron spectrum by two require this single-charge provider directly.
-The photon component is separate from ``dnde_photon_neutral_pion``, whose
-published gamma-gamma convention is unchanged. Existing axial-model yields
-do not acquire these additive components automatically.
+The existing ``dnde_photon_neutral_pion`` box includes the two-photon
+branching fraction. Sum it with the Dalitz photon spectrum to combine
+the two branches. The existing axial-model yields use the two-photon
+provider.
 
 Distribution and approximation
 ------------------------------
@@ -75,7 +76,7 @@ with the integration clipped to rest support. Massive daughters use
 use the pair-mass variable to resolve its threshold. The exact rest case
 is evaluated directly; the near-rest intervals retain their widths without
 subtracting nearly equal endpoints. Quadrature uses 24 nodes in the smooth
-logarithmic pair interval and 256 nodes in the boost integral.
+logarithmic pair interval and 256 nodes for normalization and boosts.
 
 .. [PDG] S. Navas et al. (Particle Data Group), Phys. Rev. D 110, 030001
    (2024), 2025 update, `neutral-pion listing
