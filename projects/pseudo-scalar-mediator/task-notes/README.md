@@ -13,7 +13,7 @@ The [plan](../PLAN.md) defines scope, exit criteria, and numerical policy.
 | 5 | Neutral-pion Dalitz spectra | 3 | Complete | [Task 5](task-5-neutral-pion-dalitz.md) |
 | 6 | Generic ALP source cards | 1 | Complete | [Task 6](task-6-generic-source-card.md) |
 | 7 | Matched elementary and mixed-CP rates | 4, 6 | Complete | [Task 7](task-7-matched-elementary-and-mixed-cp-rates.md) |
-| 8 | Coherent flavor and singlet amplitudes | 2, 3, 6, 7 | Not started | — |
+| 8 | Coherent flavor and singlet amplitudes | 2, 3, 6, 7 | Complete | [Task 8](task-8-coherent-flavor.md) |
 | 9 | Differential hadronic and radiative channels | 3, 8 | Not started | — |
 | 10 | Public source model and rates | 6–9 | Not started | — |
 | 11 | Stable yields and observations | 5, 9, 10 | Not started | — |
@@ -21,13 +21,13 @@ The [plan](../PLAN.md) defines scope, exit criteria, and numerical policy.
 
 ## Numerical impact so far
 
-Tasks 1 through 7 match 164 legacy public-output samples bit for bit.
+Tasks 1 through 8 match 164 legacy public-output samples bit for bit.
 Task 3 reproduces the coherent response below the three-pion opening.
 Its shared decay fix changes axial photon yields at the opening, as
 measured in the [changelog](../../../CHANGELOG.md).
 
 ## Handoff
 
-Task 8 adds the coherent pion, eta and eta-prime amplitudes. Use the
-matched sources and the same chiral representative throughout the
-calculation, and count each cut once.
+Task 9 adds differential hadronic and radiative cuts. Use the
+bare action and matched field coordinates in ADR-0002. Supply
+conditional production weights alongside each exclusive cut.
