@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from scipy.integrate import quad
 
-from hazma import parameters, spectra
+from hazma import parameters, pseudo_scalar_mediator, spectra
 from hazma._core import axial_vector_mediator as core
 from hazma.pseudo_scalar_mediator import _generic_yields as yields
 from hazma.pseudo_scalar_mediator import _radiative
@@ -264,6 +264,35 @@ def test_single_pion_bin_counts_include_resting_prompt_lines(gamma: float) -> No
         core.charged_pion_yields("positron", np.array([1.0, 0.0]), True, MPI)
     with pytest.raises(ValueError, match="at least"):
         core.charged_pion_yields("positron", edges, False, np.nextafter(MPI, 0))
+
+
+def test_sub_ulp_positron_box_area_and_support() -> None:
+    kinetic = np.spacing(MPI) / 4
+    assert MPI + kinetic == MPI
+    center = (MPI**2 + ME**2) / (2 * MPI)
+    momentum = (MPI**2 - ME**2) / (2 * MPI)
+    half = momentum * np.sqrt(kinetic * (2 * MPI + kinetic)) / MPI
+    points = center + half * np.array([-1.01, -0.99, 0.0, 0.99, 1.01])
+    density = core.charged_pion_yields(
+        "positron", points, False, kinetic, kinetic=True
+    )[0]
+    # The polarized continuum vanishes at this endpoint to much better
+    # than 1e-12/MeV. Each interior height times the width gives B(pi -> e).
+    np.testing.assert_allclose(2 * half * density[1:-1], BR_E, rtol=2e-13)
+    np.testing.assert_allclose(density[[0, -1]], 0.0, atol=1e-12)
+
+
+def test_kinetic_density_matches_resolved_total_energy_and_rejects_bins() -> None:
+    points = np.array([10.0, 30.0, 60.0])
+    for product in ("neutrino", "positron"):
+        expected = core.charged_pion_yields(product, points, False, 2 * MPI)
+        actual = core.charged_pion_yields(product, points, False, MPI, kinetic=True)
+        # Equivalent resolved boosts differ only in floating-point arithmetic.
+        np.testing.assert_allclose(actual, expected, rtol=2e-13)
+    with pytest.raises(ValueError, match="density mode"):
+        core.charged_pion_yields("positron", points, True, MPI, kinetic=True)
+    with pytest.raises(ValueError, match="at least zero"):
+        core.charged_pion_yields("positron", points, False, -1.0, kinetic=True)
 
 
 @pytest.mark.parametrize("points", [np.array([np.nan]), np.array([-1.0])])
@@ -601,3 +630,61 @@ def test_radiative_and_vector_thresholds() -> None:
         np.nextafter(parameters.omega_mass, np.inf), channel="omega gamma"
     )
     assert np.isfinite(line) and line > 0
+
+
+@pytest.mark.parametrize(
+    ("channel", "product", "center", "count"),
+    [
+        ("pi0 pi0 pi0", "photon", M0 / 2, 6 * BR_GG),
+        *[
+            (channel, product, center, count)
+            for channel in ("pi pi pi0", "pi pi g")
+            for product, center, count in (
+                ("mu", (MPI**2 - MMU**2) / (2 * MPI), 2 * BR_MU),
+                ("e", (MPI**2 - ME**2) / (2 * MPI), 2 * BR_E),
+            )
+        ],
+    ],
+)
+def test_first_open_prompt_boxes(
+    channel: str, product: str, center: float, count: float
+) -> None:
+    model = pseudo_scalar_mediator.PseudoScalarMediator.from_source(
+        pseudo_scalar_mediator.PseudoScalarSource.gluonic(
+            1.0,
+            dm_mass_mev=40,
+            mediator_mass_mev=320,
+            scale_mev=1e6,
+            g_p=0.07,
+            theory="hls",
+        ),
+        anomaly_mass=850.0,
+        allow_lo_extrapolation=True,
+    )
+    threshold = model.annihilation_thresholds()[channel]
+    q = np.nextafter(threshold, np.inf)
+    # Even assigning all excess to one pion bounds every Doppler shift.
+    excess = (q - threshold) / min(MPI, M0)
+    span = center * (excess + np.sqrt(excess * (2 + excess)))
+    grid = center + np.linspace(-span, span, 161)
+    if product == "photon":
+        density = model.dnde_photon(grid, q, channel)
+    else:
+        density = model.dnde_neutrino(grid, q, channel)[int(product == "mu")]
+    assert np.all(np.isfinite(density))
+    assert density[grid.size // 2] > count / (2 * span)
+    # Only smooth continuum (<1/MeV) can reach the edges. The tolerance
+    # covers sampling the discontinuous boxes and this tiny continuum area.
+    assert np.max(density[[0, -1]]) < 1
+    assert np.trapezoid(density, grid) == pytest.approx(count, rel=4e-3)
+    if product == "e":
+        # The two-body e+ and electron neutrino have identical rest momenta
+        # and hence identical box widths at every boost. Only one charge
+        # contributes e+, so its central height must carry half the weight
+        # of the normalized neutrino profile. The continuum here is negligible.
+        positron = (MPI**2 + ME**2) / (2 * MPI)
+        heights = model.dnde_positron(
+            np.array([positron, positron + 2 * span]), q, channel
+        )
+        assert heights[0] == pytest.approx(density[grid.size // 2] / 2, rel=1e-6)
+        assert heights[1] == 0

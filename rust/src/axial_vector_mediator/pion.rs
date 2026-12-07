@@ -18,21 +18,30 @@ use crate::kernels::polarized_muon::{Daughter, PionDecay};
 /// `binned=true`, consecutive points are half-open bin edges and counts
 /// include the prompt lines, even for an exactly resting pion.
 ///
+/// For densities only, `kinetic=true` interprets `pion_energy` as kinetic
+/// energy in MeV, preserving small boosts that total energy rounds away.
+///
 /// # Errors
 ///
 /// `ValueError` for an unknown product, nonfinite or negative points,
-/// a pion below its physical mass, or unordered/incomplete bin edges.
-#[pyfunction]
+/// a pion below its physical mass, kinetic bin queries or invalid bin edges.
+#[pyfunction(signature = (product, points, binned, pion_energy, *, kinetic=false))]
 fn charged_pion_yields<'py>(
     py: Python<'py>,
     product: &str,
     points: PyReadonlyArray1<'py, f64>,
     binned: bool,
     pion_energy: f64,
+    kinetic: bool,
 ) -> PyResult<Bound<'py, PyArray2<f64>>> {
-    if !pion_energy.is_finite() || pion_energy < MASS_PI {
+    if kinetic && binned {
         return Err(PyValueError::new_err(
-            "pion_energy must be finite and at least m_pi.",
+            "Kinetic energy requires density mode.",
+        ));
+    }
+    if !pion_energy.is_finite() || pion_energy < if kinetic { 0.0 } else { MASS_PI } {
+        return Err(PyValueError::new_err(
+            "pion_energy must be finite and at least m_pi (at least zero in kinetic mode).",
         ));
     }
     let values = points.as_array();
@@ -52,6 +61,7 @@ fn charged_pion_yields<'py>(
     }
     let decay = PionDecay::PDG;
     let response = |daughter, probe| match probe {
+        Probe::Density(energy) if kinetic => decay.kinetic_density(daughter, energy, pion_energy),
         Probe::Density(energy) => decay.dnde(daughter, energy, pion_energy),
         Probe::Bin(low, high) => decay.counts(daughter, low, high, pion_energy),
     };

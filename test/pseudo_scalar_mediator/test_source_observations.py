@@ -8,7 +8,7 @@ from scipy.integrate import quad
 from scipy.special import ndtr
 
 from hazma import parameters
-from hazma.cmb import f_eff_ep, f_eff_g
+from hazma.cmb import f_eff_ep, f_eff_ep_data, f_eff_g, f_eff_g_data, vx_cmb
 from hazma.pseudo_scalar_mediator import (
     PseudoScalarMediator,
     PseudoScalarSource,
@@ -182,6 +182,97 @@ def test_generic_narrow_primary_box_detector_keeps_exact_support(q: float) -> No
     ) == pytest.approx(expected, rel=2e-6)
 
 
+@pytest.mark.parametrize("channel", ["g g", "e e"])
+@pytest.mark.parametrize("x_kd", [np.inf, 1e-8])
+def test_source_narrow_pair_cmb_matches_exact_box_fold(
+    channel: str, x_kd: float
+) -> None:
+    photon = channel == "g g"
+    mx, ma = 55.00001, 55.0
+    source = PseudoScalarSource(
+        dm_mass_mev=mx,
+        mediator_mass_mev=ma,
+        scale_mev=1000,
+        g_p=1.0,
+        g_s=0.5,
+    )
+    source = (
+        replace(source, c_gamma=0.5184522156033251)
+        if photon
+        else replace(source, g_f={"e": 1.2e-5})
+    )
+    model = PseudoScalarMediator.from_source(source)
+    incoming_energy = mx * (1 + vx_cmb(mx, x_kd) ** 2 / 2)
+    branches = model.annihilation_branching_fractions(2 * incoming_energy)
+    widths = model.partial_widths()
+    energy_ev, table = f_eff_g_data if photon else f_eff_ep_data
+    daughter_mass = 0.0 if photon else parameters.electron_mass
+
+    def energy_weight(energy: float) -> float:
+        return energy * np.interp((energy - daughter_mass) * 1e6, energy_ev, table)
+
+    # The box density is constant in the decay angle. The two mediators
+    # inject four photons or four charge-summed leptons in this channel.
+    center = incoming_energy / 2
+    beta = np.sqrt((incoming_energy - ma) * (incoming_energy + ma)) / incoming_energy
+    speed = np.sqrt((ma - 2 * daughter_mass) * (ma + 2 * daughter_mass)) / ma
+    half = center * beta * speed
+    knots = (energy_ev / 1e6 + daughter_mass - center) / half
+    box = (
+        2
+        * widths[channel]
+        / widths["total"]
+        * branches["a a"]
+        * quad(
+            lambda angle: energy_weight(center + half * angle),
+            -1,
+            1,
+            points=knots[(-1 < knots) & (knots < 1)],
+            epsabs=1e-11,
+        )[0]
+    )
+    primary = 2 * branches[channel] * energy_weight(incoming_energy)
+    expected = (box + primary) / (2 * mx)
+    actual = model.f_eff_g(x_kd=x_kd) if photon else model.f_eff_ep(x_kd=x_kd)
+    # The narrow support is entirely inside one linear table interval.
+    assert actual == pytest.approx(expected, rel=2e-10)
+
+
+@pytest.mark.parametrize(
+    ("mx", "ma"), [(0.004, 0.003), (f_eff_g.x[0], 0.004), (0.006, 0.0042)]
+)
+def test_source_pair_cmb_respects_photon_table_floor(mx: float, ma: float) -> None:
+    model = PseudoScalarMediator.from_source(
+        PseudoScalarSource(
+            dm_mass_mev=mx,
+            mediator_mass_mev=ma,
+            scale_mev=1.0,
+            g_p=1.0,
+            g_s=0.5,
+            c_gamma=3000.0,
+        )
+    )
+    branches = model.annihilation_branching_fractions(2 * mx)
+    assert branches["a a"] > 0
+    # Include the line at the floor itself. In the last card, only the
+    # upper tail of the uniform box overlaps the first table segment.
+    energy_ev, table = f_eff_g_data
+    floor = energy_ev[0] / 1e6
+
+    def energy_weight(energy: float) -> float:
+        return energy * np.interp(energy * 1e6, energy_ev, table)
+
+    expected = branches["g g"] * energy_weight(mx) / mx if mx >= floor else 0
+    center = mx / 2
+    half = np.sqrt((mx - ma) * (mx + ma)) / 2
+    start = (floor - center) / half
+    if start < 1:
+        folded = quad(lambda t: energy_weight(center + half * t), start, 1)[0]
+        expected += branches["a a"] * folded / mx
+    assert model.f_eff_g(x_kd=np.inf) == pytest.approx(expected, rel=2e-13)
+    assert model.f_eff_ep(x_kd=np.inf) == 0
+
+
 def test_tau_missing_yield_is_not_a_zero() -> None:
     model = PseudoScalarMediator.from_source(
         PseudoScalarSource(
@@ -231,6 +322,18 @@ def rest_hadron_model() -> PseudoScalarMediator:
             theory="hls",
         ),
         anomaly_mass=850.0,
+    )
+
+
+def test_complete_hadronic_exact_rest_detector_against_direct_bin_fold() -> None:
+    model = rest_hadron_model()
+    lower, upper = 8.0, 125.0
+    convolved = model.total_conv_spectrum_fn(lower, upper, 2 * model.mx, lambda _: 0.1)
+    # Independent segmented 768-point Gauss-Legendre fold of the exclusive
+    # continuum with the Gaussian bin probability, plus the primary line.
+    # The 2e-5 tolerance covers the detector grid and linear spline.
+    assert convolved.integral(lower, upper) == pytest.approx(
+        0.759516803712641, rel=2e-5
     )
 
 

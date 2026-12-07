@@ -13,6 +13,7 @@ approximation. No transverse spin-density accuracy is claimed here.
 """
 
 from collections.abc import Callable
+from functools import cache
 from typing import Protocol
 
 import numpy as np
@@ -93,25 +94,72 @@ def _photon_decay(
     return result
 
 
+@cache
+def _pion_rest_lines(
+    charge: int, product: str
+) -> tuple[tuple[int | None, float, float], ...]:
+    """Return (flavor, rest energy in MeV, multiplicity) for each prompt line."""
+    if charge == 0:
+        # PDG branching used by the maintained neutral-pion photon kernel.
+        return (
+            ((None, parameters.neutral_pion_mass / 2, 2 * 0.98823),)
+            if product == "photon"
+            else ()
+        )
+    if product == "photon" or (charge < 0 and product == "positron"):
+        return ()
+    pion = parameters.charged_pion_mass
+    lines = []
+    for flavor, mass in (
+        ((0, parameters.electron_mass), (1, parameters.muon_mass))
+        if product == "neutrino"
+        else ((None, parameters.electron_mass),)
+    ):
+        e0 = (
+            pion * pion + (mass * mass if product == "positron" else -mass * mass)
+        ) / (2 * pion)
+        # Rest bin counts retain the maintained branching fraction. Eight ulps
+        # cover rounding of the line energy with negligible continuum area.
+        delta = 4 * np.spacing(e0)
+        counts = _decays.charged_pion_yields(
+            product, np.array([e0 - delta, e0 + delta]), True, pion
+        )
+        lines.append(
+            (flavor, e0, float(counts[flavor if flavor is not None else 0, 0]))
+        )
+    return tuple(lines)
+
+
+def _line_box(
+    energies: np.ndarray, e0: float, daughter_mass: float, sinh: float
+) -> np.ndarray:
+    """Isotropic unit line density in MeV^-1, omitting a true rest atom."""
+    if sinh == 0:
+        return np.zeros_like(energies, dtype=float)
+    half = sinh * np.sqrt((e0 - daughter_mass) * (e0 + daughter_mass))
+    center = e0 * np.hypot(1.0, sinh)
+    return (np.abs(energies - center) < half) / (2 * half)
+
+
 def _pion_decay(
     energies: np.ndarray,
-    parent_energy: float,
+    gamma_minus_one: float,
     *,
     charge: int,
-    production_mass: float,
     product: str,
 ) -> np.ndarray:
+    """Return maintained moving densities or the continuum alone at rest."""
     mass = parameters.charged_pion_mass if charge else parameters.neutral_pion_mass
-    # Rescaling kinetic energy retains E>=m at the nearest open threshold.
-    physical_energy = mass + mass * (parent_energy - production_mass) / production_mass
+    physical_energy = mass + mass * gamma_minus_one
     if charge == 0:
         if product == "photon":
-            return np.asarray(
-                _photon_decay(
-                    spectra.dnde_photon_neutral_pion, energies, physical_energy
-                )
-                + dnde_photon_neutral_pion_dalitz(energies, physical_energy)
+            density = np.asarray(
+                dnde_photon_neutral_pion_dalitz(energies, physical_energy)
             )
+            sinh = np.sqrt(gamma_minus_one * (2 + gamma_minus_one))
+            for _, e0, count in _pion_rest_lines(charge, product):
+                density = density + count * _line_box(energies, e0, 0.0, sinh)
+            return density
         if product == "positron":
             return np.asarray(dnde_positron_neutral_pion(energies, physical_energy))
         return np.zeros((3, *energies.shape))
@@ -119,16 +167,14 @@ def _pion_decay(
         return _photon_decay(
             spectra.dnde_photon_charged_pion, energies, physical_energy
         )
-    if product == "neutrino":
-        return np.asarray(
-            _decays.charged_pion_yields(product, energies, False, physical_energy)
+    if product == "positron" and charge < 0:
+        return np.zeros_like(energies)
+    density = np.asarray(
+        _decays.charged_pion_yields(
+            product, energies, False, mass * gamma_minus_one, kinetic=True
         )
-    result = np.zeros_like(energies)
-    if charge > 0:
-        result = np.asarray(
-            _decays.charged_pion_yields(product, energies, False, physical_energy)
-        )[0]
-    return result
+    )
+    return density[0] if product == "positron" else density
 
 
 def _fold_pions(
@@ -141,15 +187,11 @@ def _fold_pions(
         raise ValueError("Physical pion decays require positive production_mass.")
     result = np.zeros(_shape(energies, product))
     for pion in marginals:
-        for energy, weight in zip(
-            pion.energies.ravel(), pion.weights.ravel(), strict=True
-        ):
+        excess = pion.gamma_minus_one(production_mass).ravel()
+        weights = pion.weights.ravel()
+        for boost, weight in zip(excess, weights, strict=True):
             result += weight * _pion_decay(
-                energies,
-                float(energy),
-                charge=pion.charge,
-                production_mass=production_mass,
-                product=product,
+                energies, float(boost), charge=pion.charge, product=product
             )
     return result
 
@@ -295,11 +337,13 @@ def pipi_gamma_spectrum(  # noqa: PLR0913 - independent production and decay inp
     """
     values = _energies(energies, product)
     vector = _response(response)
-    parents, weights = _radiative.pipi_gamma_events(
+    kinetic, weights = _radiative.pipi_gamma_kinetics(
         q, form_factor, vector, pion_mass=pion_mass, order=order
     )
     marginals = tuple(
-        PionMarginal(label, charge, parents[label], weights)
+        PionMarginal(
+            label, charge, pion_mass + kinetic[label], weights, kinetic=kinetic[label]
+        )
         for label, charge in (("pi+", 1), ("pi-", -1))
     )
     result = _fold_pions(values.ravel(), marginals, pion_mass, product)

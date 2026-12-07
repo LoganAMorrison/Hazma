@@ -25,18 +25,26 @@ invisible decays included in the denominator. Pion cascades use labeled
 production-energy distributions. An internal Rust adapter reuses the
 polarized charged-pion rest kernels, leaving existing spectrum wrappers
 on their released paths. The stable response and two isotropic boosts
-preserve prompt support and do not repeat the primary branches.
+preserve prompt support and do not repeat the primary branches. Pion
+kinetic excess is retained when the total energy rounds to rest.
+The charged-pion kinetic binding keeps absolute density error below
+its 1e-15 MeV^-1 integration budget with the inherited tolerance
+for the total-energy binding.
 
 Keep the detector response and CMB deposition fold downstream of the
 stable injection. Apply the kinematic, completeness, and prompt narrow
 decay conditions of each calculation. Use exact-rest CMB only where
-its inclusive source is complete.
+its inclusive source is complete. Integrate primary pair boxes on
+their finite support for CMB deposition and resolve them separately
+in the detector convolution.
 
 ## Verification
 
 - Check stable particle counts, energy moments, flavor yields, first-open
   thresholds and endpoint support against independent decay and
   phase-space references.
+- Independently check both narrow pair boxes in CMB and the hadronic
+  detector fold at incoming rest.
 - Check line and continuum separation and normalized detector and CMB
   folds. Compare paired hadronic boost preparation across quadrature
   grids against independent counts and moments.

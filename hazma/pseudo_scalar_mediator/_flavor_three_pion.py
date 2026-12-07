@@ -359,6 +359,7 @@ class FlavorThreePionCuts:
                 label=label,
                 charge={"pi+": 1, "pi-": -1}.get(label, 0),
                 energies=self.pion_mass + kinetic,
+                kinetic=kinetic,
                 weights=extent
                 * weights
                 * self._density(
