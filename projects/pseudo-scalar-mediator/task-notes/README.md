@@ -9,17 +9,26 @@ The [plan](../PLAN.md) defines scope, exit criteria, and numerical policy.
 | 1 | Leptonic benchmark | Axial project | Complete | [Task 1](task-1-leptonic-benchmark.md) |
 | 2 | Coherent neutral amplitudes | 1 | Complete | [Task 2](task-2-coherent-neutral-amplitudes.md) |
 | 3 | Hadronic rates and yields | 2 | Complete | [Task 3](task-3-hadronic-rates-and-yields.md) |
-| 4 | Mediator-pair production and decay | 1, 3 | Not started | — |
-| 5 | Model, observation interfaces and closeout | 2, 3, 4 | Not started | — |
+| 4 | Mediator-pair production and decay | 1, 3 | Complete | [Task 4](task-4-mediator-pairs.md) |
+| 5 | Neutral-pion Dalitz spectra | 3 | Not started | — |
+| 6 | Generic ALP source cards | 1 | Not started | — |
+| 7 | Matched elementary and mixed-CP rates | 4, 6 | Not started | — |
+| 8 | Coherent flavor and singlet amplitudes | 2, 3, 6, 7 | Not started | — |
+| 9 | Differential hadronic and radiative channels | 3, 8 | Not started | — |
+| 10 | Public source model and rates | 6–9 | Not started | — |
+| 11 | Stable yields and observations | 5, 9, 10 | Not started | — |
+| 12 | Benchmarks and closeout | 10, 11 | Not started | — |
 
 ## Numerical impact so far
 
-Tasks 1 through 3 match 164 legacy public-output samples bit for bit.
-Task 3 also reproduces the previous coherent response below the
-three-pion opening.
+Tasks 1 through 4 match 164 legacy public-output samples bit for bit.
+Task 3 reproduces the coherent response below the three-pion opening.
+Its shared decay fix changes axial photon yields at the opening, as
+measured in the [changelog](../../../CHANGELOG.md).
 
 ## Handoff
 
-Implement the isolated mediator-pair production and the isotropic
-photon box for Task 4. Task 3 provides the coherent three-pion
-channels and their conditional yields.
+Use the pure pseudoscalar pair kernel when validating the mixed-CP
+generalization. Task 5 establishes the neutral-pion Dalitz provider
+required for physical neutral hadronic positron yields. Task 6 defines
+the generic ALP card and its fingerprint.
