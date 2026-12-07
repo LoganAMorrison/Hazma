@@ -16,14 +16,6 @@ import numpy as np
 from scipy.integrate import quad
 from scipy.linalg import eigh
 
-CONSTANTS = {
-    "alpha_em": 1 / 137.04,
-    "electron_mass": 0.5109989461,
-    "muon_mass": 105.6583745,
-    "neutral_pion_mass": 134.9768,
-    "fpi": 92.2138,
-}
-
 
 def references(card: dict) -> dict:
     """Calculate independent references using the card's explicit inputs."""
@@ -83,7 +75,8 @@ def references(card: dict) -> dict:
             "quadratic_mode_masses_mev": np.sqrt(
                 eigh(np.diag([ma**2, mass**2]), z)[0]
             ).tolist(),
-            "photon_zero_mev": np.sqrt(3) * mass,
+            "photon_zero_mev": mass
+            * np.sqrt(p["photon_contact"] / (p["photon_contact"] + 2 * p["isovector"])),
         }
     integrals = {}
     for energy in card["exclusive_energies_mev"]:

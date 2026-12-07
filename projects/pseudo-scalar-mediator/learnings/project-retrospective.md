@@ -52,9 +52,9 @@ Use the independent spinor, complex action, radiative and phase-space
 references linked from the task notes. Respect their benchmark inputs
 when evaluating narrow pole windows and threshold neighbors. The
 published PR plots and residuals identify their evaluated commits and
-reproduction commands. Independently reproduce the constants, widths
-and phase-space values for cards L, C, H and P with the packaged
-benchmark script.
+reproduction commands. Use the explicit constants to independently
+reproduce widths and phase-space values for cards L, C, H and P with
+the packaged benchmark script.
 
 The closing preflight checks the full Python suite, Rust fmt/clippy/tests,
 version, Markdown and import smoke. Sphinx builds HTML and executes the

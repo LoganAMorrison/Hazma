@@ -326,11 +326,12 @@ With ``isovector=0``, the isolated mass-basis interactions use the convention
    \mathcal L\supset-i a\left(g_\chi\bar\chi\gamma_5\chi+
    g_e\bar e\gamma_5 e+g_\mu\bar\mu\gamma_5\mu\right)
    +\frac{h_{\rm local}}4aF_{\mu\nu}\widetilde F^{\mu\nu},
-   \qquad h_{\rm local}=\frac{\alpha\,\texttt{photon_contact}}
-   {2\pi\,\texttt{scale}}.
+   \qquad h_{\rm local}=\frac{\alpha c_\gamma}{2\pi\Lambda}.
 
-The electron/muon triangles interfere with this signed contact. In the
-nonderivative mass basis their form factor is ``B1(tau)-1``, with
+Here ``photon_contact`` is :math:`c_\gamma` and ``scale`` is
+:math:`\Lambda` in MeV. The electron/muon triangles interfere with this
+signed contact. In the nonderivative mass basis their form factor is
+``B1(tau)-1``, with
 ``tau=4*m_l**2/q**2``, and tends to -1 for a heavy lepton. Using the
 derivative-basis ``B1`` instead requires the corresponding anomalous contact
 shift. See `Bauer et al., 1708.00443, equations 12–15
