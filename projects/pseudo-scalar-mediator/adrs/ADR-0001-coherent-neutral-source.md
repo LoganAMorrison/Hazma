@@ -2,6 +2,11 @@
 
 **Status:** Accepted for the private two-state benchmark.
 
+Task 3 extends this action with the charged and neutral
+[three-pion cuts](../references/three-pion-cuts.md) through 600 MeV.
+The equations and pole card below describe the two-cut benchmark,
+which remains valid below the three-pion opening.
+
 ## Decision and domain
 
 Use a real field basis `phi=(a,pi0)` and the derivative source
