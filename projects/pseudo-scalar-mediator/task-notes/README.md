@@ -10,7 +10,7 @@ The [plan](../PLAN.md) defines scope, exit criteria, and numerical policy.
 | 2 | Coherent neutral amplitudes | 1 | Complete | [Task 2](task-2-coherent-neutral-amplitudes.md) |
 | 3 | Hadronic rates and yields | 2 | Complete | [Task 3](task-3-hadronic-rates-and-yields.md) |
 | 4 | Mediator-pair production and decay | 1, 3 | Complete | [Task 4](task-4-mediator-pairs.md) |
-| 5 | Neutral-pion Dalitz spectra | 3 | Not started | — |
+| 5 | Neutral-pion Dalitz spectra | 3 | Complete | [Task 5](task-5-neutral-pion-dalitz.md) |
 | 6 | Generic ALP source cards | 1 | Not started | — |
 | 7 | Matched elementary and mixed-CP rates | 4, 6 | Not started | — |
 | 8 | Coherent flavor and singlet amplitudes | 2, 3, 6, 7 | Not started | — |
@@ -21,14 +21,13 @@ The [plan](../PLAN.md) defines scope, exit criteria, and numerical policy.
 
 ## Numerical impact so far
 
-Tasks 1 through 4 match 164 legacy public-output samples bit for bit.
+Tasks 1 through 5 match 164 legacy public-output samples bit for bit.
 Task 3 reproduces the coherent response below the three-pion opening.
 Its shared decay fix changes axial photon yields at the opening, as
 measured in the [changelog](../../../CHANGELOG.md).
 
 ## Handoff
 
-Use the pure pseudoscalar pair kernel when validating the mixed-CP
-generalization. Task 5 establishes the neutral-pion Dalitz provider
-required for physical neutral hadronic positron yields. Task 6 defines
-the generic ALP card and its fingerprint.
+Task 6 defines the immutable source card and its fingerprint. The
+neutral-pion Dalitz providers are available for the later stable-yield
+fold with all neutral-pion production marginals.

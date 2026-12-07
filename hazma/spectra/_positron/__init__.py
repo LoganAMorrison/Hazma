@@ -9,6 +9,7 @@ from hazma import parameters
 from hazma._core import positron as _core_positron
 from hazma.utils import RealArray, RealOrRealArray
 
+from .._neutral_pion import dnde_positron_neutral_pion as dnde_positron_neutral_pion
 from ._utils import dnde_positron as _dnde_positron
 from ._utils import load_interp as _load_interp
 

@@ -27,13 +27,19 @@ The direct `pi0 g` continuum uses the same gamma-gamma-only pion response.
 It also needs one Dalitz e⁺ and e⁻ per pion, weighted by that branching
 fraction, at the channel's exact two-body recoil energy.
 
-Hazma has no π⁰ Dalitz e± kernel to reuse: `hazma.spectra._positron`
-has no neutral-pion function.
+The additive public providers `hazma.spectra.dnde_positron_neutral_pion`
+and `hazma.spectra.dnde_photon_neutral_pion_dalitz` supply finite-mass
+Kroll–Wada single-particle spectra, with measured branching and form-factor
+inputs. They do not enter the existing axial consumers automatically.
+Their equations and conventions are in
+[`neutral_pion_dalitz.rst`](../../../docs/source/neutral_pion_dalitz.rst).
 
 ## What
 
-Add a Dalitz e± kernel in `rust/src/kernels/axial_yields.rs`, or in a
-sibling module it imports: the Kroll-Wada pair-mass spectrum folded with
+Integrate the shared Dalitz response into `rust/src/kernels/axial_yields.rs`
+or its consumer, respecting the one-way compiled/Python layering. A Rust
+implementation must agree with the additive public providers. The
+Kroll-Wada pair-mass spectrum folded with
 the three-body `π⁰ → γ e⁺ e⁻` kinematics gives the rest-frame e±
 density, which the existing boost helpers of `polarized_muon` then fold
 with `ThreePionParents::spectator_density` for the charged channel and

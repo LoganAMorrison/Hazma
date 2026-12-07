@@ -15,6 +15,14 @@ user-facing change even when no signature did.
 
 ## [Unreleased]
 
+### Added
+
+- Neutral-pion Dalitz spectra with finite electron mass, a measured
+  transition form factor, and isotropic boosts.
+  `dnde_positron_neutral_pion` and `dnde_photon_neutral_pion_dalitz`
+  each integrate to 0.01174 daughters per pion. The positron argument
+  is total energy in MeV.
+
 ### Changed
 
 - **Charged-pion photons at the axial three-pion threshold.** Roundoff
