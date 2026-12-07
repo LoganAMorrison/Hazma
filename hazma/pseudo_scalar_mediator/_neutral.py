@@ -16,17 +16,10 @@ import numpy as np
 from hazma import parameters
 from hazma.utils import RealOrRealArray
 
+from ._rates import _beta, _real
+
 ArrayLike = RealOrRealArray | list[float] | tuple[float, ...]
 _MAX_ENERGY_MEV = 400.0
-
-
-def _real(value: ArrayLike, name: str) -> np.ndarray:
-    if np.iscomplexobj(value):
-        raise ValueError(f"{name} must be real.")
-    result = np.asarray(value, dtype=float)
-    if not np.all(np.isfinite(result)):
-        raise ValueError(f"{name} must be finite.")
-    return result
 
 
 def _result(value: np.ndarray) -> complex | float | np.ndarray:
@@ -90,7 +83,7 @@ class NeutralPionSystem:
 
     @property
     def epsilon(self) -> float:
-        """Return the dimensionless signed kinetic mixing."""
+        """Return signed ``eps=+isovector*f/Lambda``; ``Z_a,pi=-eps``."""
         return self.isovector * self.decay_constant / self.scale
 
     @property
@@ -133,9 +126,7 @@ class NeutralPionSystem:
         h = self.photon_couplings
         photon = s[..., None, None] ** 2 * np.outer(h, h) / (64 * np.pi)
         dark = np.zeros(energy.shape + (2, 2))
-        ratio = np.zeros_like(energy)
-        np.divide(2 * self.dm_mass, energy, out=ratio, where=energy > 0)
-        beta = np.sqrt(np.maximum((1 - ratio) * (1 + ratio), 0))
+        beta = _beta(energy, np.asarray(self.dm_mass))
         dark[..., 0, 0] = s * beta * self.g_chi**2 / (8 * np.pi)
         return {"gamma gamma": photon, "chi chi": dark}
 

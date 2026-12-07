@@ -7,7 +7,11 @@
 Use a real field basis `phi=(a,pi0)` and the derivative source
 `(d_mu a)/(2 Lambda) sum_q C_q J5_q^mu`, with
 `C=strength*(1,-1,0)`. Fix the pion current convention by
-`J5_q^mu=-f lambda_pi,q d^mu pi0`. The leading quadratic action is
+`J5_q^mu=-f lambda_pi,q d^mu pi0`, with `lambda_pi=(1,-1,0)` in
+`(u,d,s)` flavor order. The covariant kinetic action is the completed square
+`(d_mu a)(d^mu a)/2 + (d_mu pi0-eps*d_mu a)(d^mu pi0-eps*d^mu a)/2`.
+Its cross term fixes the relative sign and its square supplies the
+`eps^2` term in the leading quadratic action:
 
 ```text
 eps = strength*f/Lambda
@@ -16,7 +20,9 @@ M^2 = diag(m_a^2, m_pi^2)
 K0(s) = s Z - M^2
 ```
 
-`det Z=1` and both kinetic eigenvalues are positive. All energies use MeV.
+`eps=+strength*f/Lambda` carries the signed source strength; the matrix
+entry is `Z_a,pi=-eps`. `det Z=1` and both kinetic eigenvalues are positive.
+All energies use MeV.
 The pion mass is a common isospin-limit input, numerically set to the neutral
 pion mass on the reference card. There are no singlet, gluon or pseudoscalar
 quark-density sources. Treat this declared LO action exactly in the two-state
@@ -28,7 +34,9 @@ threshold. This is an exclusive two-photon benchmark with a dark elastic
 cut, not inclusive visible or total-width coverage. It omits three-pion and
 radiative hadronic channels, Dalitz decays, electromagnetic higher orders,
 dispersive self-energies and perturbative charged-fermion photon triangles.
-The relative triangle/contact phase requires a separately matched calculation.
+The elementary charged-lepton couplings are zero in this benchmark, so
+charged-lepton self-energy cuts are absent as well. The relative
+triangle/contact phase requires a separately matched calculation.
 No eta or eta-prime extension, measured-residue fit or precision pion
 line-shape claim follows from this benchmark.
 
@@ -57,6 +65,13 @@ y(s) = K(s)^-1*g                               [MeV^-2]
 A_gamma(s) = h^T*y(s)                           [MeV^-3]
 sigma*v_Moller(gamma gamma) = s^2*|A_gamma|^2/(64*pi) [MeV^-2]
 ```
+
+The identical-photon phase-space factor `1/2` counts each final-state
+configuration once. A photon count or spectrum per annihilation instead
+contains two photons, with line multiplicity `2`; that later yield factor
+does not multiply this channel rate or absorptive cut. Below `q=2*m_chi`,
+the raw real-axis inverse sets `B_chi=0`, without analytically continuing a
+closed-channel imaginary momentum.
 
 The incoming pseudoscalar spin average is `s/2`. The resulting rate is for
 one ordered Dirac particle/antiparticle pair; apply no population factor
@@ -123,9 +138,12 @@ across the scan and both narrow windows. Away from the exact zero, relative
 tolerances range from `2e-11` for stored pins to `2e-10` for cancellations
 in the independent solve. The zero must be below `1e-25` of the separately
 summed direct and meson intensities. The optical sum uses `3e-13`; the exact
-dark threshold uses `5e-8` because its forward imaginary response is about
+dark threshold uses `2e-7` because its forward imaginary response is about
 `1e-16` of the real part and loses relative digits during complex division.
-This numerical tolerance is not an estimate of hadronic uncertainty.
+That bound leaves a conservative margin for platform-dependent cancellation;
+the independent one-ULP-above-threshold cut and exclusive rate retain
+`3e-14` relative tolerance and zero absolute tolerance. These numerical
+tolerances are not estimates of hadronic uncertainty.
 
 ## Bare parameters, generalized modes and complex poles
 
@@ -148,9 +166,11 @@ Independent 70-digit complex root finding gives:
 | mediator-like | 319.99999582803923 - 0.030203817049538128 i | 0.060407634099076256 |
 
 The regression samples `Re(q_pole)+(-1,0,1)*Gamma/2` with independently
-computed rates. Its `1e-8` tolerance covers binary64 energy rounding across
-the narrow pion width. These complex roots characterize the declared
-leading-cut model; the production interface evaluates real-axis amplitudes.
+computed rates. Its `3e-8` tolerance gives a fewfold margin over observed
+several-`1e-9` relative rounding differences when binary64 energies and masses
+are subtracted across the narrow pion width. The complex roots characterize
+this declared leading-cut model; the production interface evaluates
+real-axis amplitudes.
 
 ## Consequences
 

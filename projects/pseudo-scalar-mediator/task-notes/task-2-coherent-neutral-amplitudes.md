@@ -45,8 +45,41 @@ leading-cut model, not a precision prediction for measured resonances.
 The optical identity is tested with the photon and dark elastic channels.
 At the exact dark threshold the imaginary forward response is approximately
 16 orders below its real part, and complex division loses relative digits.
-Only that comparison uses `5e-8`; other optical points use `3e-13`.
+Only that comparison uses `2e-7`, with margin for platform-dependent
+cancellation; other optical points use `3e-13`.
 The exclusive photon rate retains its cancellation-stable evaluation.
+Ultra-narrow complex-pole window pins use `3e-8`, allowing a fewfold margin
+over the observed several-`1e-9` binary64 coordinate-rounding differences.
+The independently pinned one-ULP threshold response remains at `3e-14`
+relative tolerance, and the exact interference-zero criterion is unchanged.
+
+### Stability immediately above the dark threshold
+
+The dark cut reuses the elementary rate kernel's stable `_beta` helper.
+It forms `(q-2*m_chi)/q` before multiplying the remaining threshold factor;
+forming `1-2*m_chi/q` first loses a bit of the tiny kinetic energy when
+`q=np.nextafter(2*m_chi, +inf)`. The error changes the absorptive denominator
+when the bare mediator pole coincides with that threshold.
+
+The regression uses the same reference card with `m_a=80 MeV` and
+`strength=0`, at `q=np.nextafter(80., +inf) MeV`. Independent factorized
+phase space, `sqrt((q-2m)*(q+2m))/q`, gives
+`B_chi,aa=2.3518861705015812e-8 MeV^2`. A separate linear solve with that
+cut gives `sigma*v_M=21.90360908421972 MeV^-2`. The former evaluation gave
+`2.629488676291598e-8 MeV^2` and `17.523276338660988 MeV^-2`, respectively.
+The regression fails on the former implementation and passes with the
+stable cut. It checks scalar and array results and a closed cut at and
+immediately below threshold. Its `3e-14` relative tolerance, with zero
+absolute tolerance, allows binary64 arithmetic without hiding the lost
+threshold precision. This changes the new private coherent calculation;
+the recorded 164-value existing public-output grid remains unchanged.
+
+The neutral kernel also reuses the elementary `_real` validator, so both
+kernels reject nonnumeric, boolean and object-dtype inputs consistently.
+Focused cases cover those failures while existing scalar/array parity and
+all numerical pins continue to pass. ADR-0001 makes the flavor generator,
+completed kinetic square, signed epsilon, identical phase-space factor,
+later photon yield multiplicity and omitted lepton cuts explicit.
 
 ### Legacy audit
 
@@ -74,11 +107,13 @@ uv pip install --python .venv/bin/python -e . --group dev --group lint --config-
 ```
 
 Import checks confirmed both `hazma` and `hazma._core` resolve inside this
-worktree. Final checks:
+worktree. The verification source is `da0460b658df67367662c9168b379495e24e057f`
+plus the threshold cut, shared validation, regression and documentation
+changes described here. Final checks:
 
 | Command | Result |
 | --- | --- |
-| `.venv/bin/pytest -n 0 test/pseudo_scalar_mediator/test_neutral.py -q` | 28 passed |
+| `.venv/bin/pytest -n 0 test/pseudo_scalar_mediator/test_neutral.py -q` | 36 passed |
 | `.venv/bin/black --check --diff hazma/pseudo_scalar_mediator/_neutral.py test/pseudo_scalar_mediator/test_neutral.py` | Passed; two files unchanged |
 | `.venv/bin/isort --check-only --diff hazma/pseudo_scalar_mediator/_neutral.py test/pseudo_scalar_mediator/test_neutral.py` | Passed |
 | `.venv/bin/ruff check hazma/pseudo_scalar_mediator/_neutral.py test/pseudo_scalar_mediator/test_neutral.py --output-format concise` | All checks passed; existing top-level configuration deprecation warning |
@@ -95,7 +130,9 @@ the exact interference zero. Residuals use the incoherent intensity as
 their denominator so they remain defined at the zero. The plotted
 maximum normalized discrepancy is 7.56e-9 near the narrow pion mode.
 The PR records the evaluated implementation commit and reproduction
-command.
+command. The registered [PR #144 visual evidence script](https://github.com/LoganAMorrison/Hazma/blob/51efaba274539c044719c25ed457f3e13a12e68c/task-2-coherent/coherent_figure.py)
+contains the independent GeV evaluation and 70-digit pole construction;
+use that committed script to regenerate the comparison.
 
 ## Exit criteria mapping
 
@@ -106,7 +143,7 @@ command.
 | Analytic small mixing and zero source limits | `test_small_mixing_limit`; `test_threshold_scalar_array_and_zero_sources`; zero-contact and zero-kinetic-mixing tests |
 | Two dressed poles | `test_two_generalized_modes_and_near_pole_responses`; `test_complex_pole_window_pins`; pole table in ADR-0001 |
 | Destructive interference and common-cut ownership | `test_interference_zero_and_adjacent_ratios`; optical test; four-window comparison |
-| Scalar/array behavior, thresholds and input errors | Scalar/array, invalid-energy, common-threshold and invalid-parameter tests |
+| Scalar/array behavior, thresholds and input errors | Scalar/array, invalid-energy, common-threshold and invalid-parameter tests; `test_dark_cut_and_photon_rate_one_ulp_above_threshold` |
 | Existing public numerical outputs preserved | 164-sample baseline above |
 | Integration gate | Full preflight recorded below |
 
@@ -115,11 +152,11 @@ command.
 Run from the task worktree with its editable `test-probes` build.
 
 ```sh
-scripts/agents/preflight.sh --paths 'hazma/pseudo_scalar_mediator test/pseudo_scalar_mediator' --md 'projects/pseudo-scalar-mediator/task-notes/README.md projects/pseudo-scalar-mediator/task-notes/task-2-coherent-neutral-amplitudes.md projects/pseudo-scalar-mediator/adrs/ADR-0001-coherent-neutral-source.md projects/pseudo-scalar-mediator/adrs/_template.md'
+PATH="$PWD/.venv/bin:$PATH" scripts/agents/preflight.sh --paths 'hazma/pseudo_scalar_mediator test/pseudo_scalar_mediator' --md 'projects/pseudo-scalar-mediator/task-notes/task-2-coherent-neutral-amplitudes.md projects/pseudo-scalar-mediator/adrs/ADR-0001-coherent-neutral-source.md'
 ```
 
 ```text
-PASS   pytest                  3521 passed, 16 skipped, 16 warnings, 127 subtests passed in 52.95s
+PASS   pytest                  3529 passed, 16 skipped, 16 warnings, 127 subtests passed in 53.02s
 RESULT: PASS
 ```
 
@@ -129,7 +166,12 @@ legacy audit matched all 164 values exactly.
 ## Stale-state sweep
 
 The live task status, ADR, and exclusive-channel support agree.
-Project Markdown and the staged whitespace check passed.
+The threshold identifier and numerical-result sweep found the regression
+and its evidence in this note; prior verification counts were updated to
+36 focused tests; full-suite results are recorded above. Project Markdown,
+citation bounds
+and `git diff --check` passed. The focused regression was confirmed red on
+the preceding implementation before the stable helper was connected.
 
 ## Handoff to next task
 
