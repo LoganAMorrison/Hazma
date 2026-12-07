@@ -2,6 +2,11 @@
 
 **Status:** Accepted for the private two-state benchmark.
 
+Task 3 extends this action with the charged and neutral
+[three-pion cuts](../references/three-pion-cuts.md) through 600 MeV.
+The equations and pole card below describe the two-cut benchmark,
+which remains valid below the three-pion opening.
+
 ## Decision and domain
 
 Use a real field basis `phi=(a,pi0)` and the derivative source
@@ -28,7 +33,8 @@ pion mass on the reference card. There are no singlet, gluon or pseudoscalar
 quark-density sources. Treat this declared LO action exactly in the two-state
 inverse; that resummation does not provide higher chiral-order accuracy.
 
-The real-axis support is `0 <= q <= 400 MeV` and strictly `q < 3 m_pi`.
+For the two-cut benchmark, real-axis support is `0 <= q <= 400 MeV`
+and strictly `q < 3 m_pi`.
 Annihilation is physical at `q >= 2 m_chi`; its rate is zero below that
 threshold. This is an exclusive two-photon benchmark with a dark elastic
 cut, not inclusive visible or total-width coverage. It omits three-pion and

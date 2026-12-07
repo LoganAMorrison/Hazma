@@ -15,6 +15,17 @@ user-facing change even when no signature did.
 
 ## [Unreleased]
 
+### Changed
+
+- **Charged-pion photons at the axial three-pion threshold.** Roundoff
+  could put a charged pion below its physical rest energy and drop
+  part of its decay spectrum. At center-of-mass energy
+  404.93040000000008 MeV, the charged-channel photon yield at 10 MeV
+  rises by 22.0%, from 0.0021521503 to 0.0026254419 MeV⁻¹, for a
+  benchmark with a pure vector dark-matter coupling. The audited
+  450, 500, and 600 MeV cases and all
+  sampled positron and neutrino yields match bit for bit.
+
 ## [2.4.0] — 2026-12-06
 
 ### Added

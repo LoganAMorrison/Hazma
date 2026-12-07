@@ -258,7 +258,7 @@ def test_threshold_scalar_array_and_zero_sources(card: NeutralPionSystem) -> Non
     assert replace(card, dm_mass=0).photon_rate(0) == 0
 
 
-@pytest.mark.parametrize("q", [-1, 400.1, np.nan, np.inf, 100 + 1j])
+@pytest.mark.parametrize("q", [-1, 600.1, np.nan, np.inf, 100 + 1j])
 def test_invalid_energies(card: NeutralPionSystem, q: float | complex) -> None:
     with pytest.raises(ValueError):
         card.photon_rate(q)
@@ -266,8 +266,9 @@ def test_invalid_energies(card: NeutralPionSystem, q: float | complex) -> None:
 
 def test_common_mass_threshold_limit(card: NeutralPionSystem) -> None:
     lighter = replace(card, pion_mass=100)
-    with pytest.raises(ValueError, match="three-pion threshold"):
-        lighter.photon_rate(300)
+    assert lighter.photon_rate(300) > 0
+    np.testing.assert_array_equal(list(lighter.three_pion_rates(300).values()), 0)
+    assert all(rate > 0 for rate in lighter.three_pion_rates(300.01).values())
 
 
 @pytest.mark.parametrize(
