@@ -167,6 +167,12 @@ def test_card_c_exclusive_and_physical_mode_guard() -> None:
     modes = model.annihilation_resonances()
     assert modes[0][0] < 135 and modes[1][0] > 320
     assert modes[1][0] != model.ma
+    threshold = model.annihilation_thresholds()["a a"]
+    assert threshold == 2 * modes[0][0]
+    pair = model.annihilation_sigma_v_funcs()["a a"]
+    assert pair(threshold) == 0
+    with pytest.raises(ValueError, match="physical-mode pair"):
+        pair(np.nextafter(threshold, np.inf))
     assert model.partial_widths()["total"] == modes[1][1]
     for query in (
         lambda: model.annihilation_sigma_v(320.0),

@@ -297,7 +297,7 @@ class PseudoScalarMediator(TheoryAnn):
             "g g": 0.0,
             "pi pi pi0": 3 * self._neutral.pion_mass,
             "pi0 pi0 pi0": 3 * self._neutral.pion_mass,
-            "a a": 2 * self.ma,
+            "a a": 2 * self._modes[0][0] if self.isovector else 2 * self.ma,
         }
 
     def _channel_open(self, final_state: str, energy: np.ndarray) -> np.ndarray:
@@ -1001,10 +1001,7 @@ class _SourceMediator(PseudoScalarMediator):
 
     def list_annihilation_final_states(self) -> list[str]:
         """Return registered source channels, including the narrow mediator-like pair."""
-        names = list(self._source_rates.annihilation_rates(0.0, require_complete=False))
-        if "a a" not in names:
-            names.append("a a")
-        return names
+        return [*self._source_rates.s_channel_rates(0.0), "a a"]
 
     def annihilation_thresholds(self) -> dict[str, float]:
         """Return registered thresholds in MeV, with a physical mediator-like aa mass."""
@@ -1044,9 +1041,7 @@ class _SourceMediator(PseudoScalarMediator):
         if not np.any(active):
             return _result(result)
         if not self._source_rates.is_coherent:
-            return self._source_rates.annihilation_rates(
-                energy, require_complete=False
-            )["a a"]
+            return self._source_rates.isolated_pair_rate(energy)
         masses, vectors = self._source_modes
         first_pair = 2 * np.min(masses[vectors[0] != 0])
         if not np.any(energy[active] > first_pair):
@@ -1109,9 +1104,7 @@ class _SourceMediator(PseudoScalarMediator):
         self, q: RealOrRealArray, *, complete: bool
     ) -> dict[str, RealOrRealArray]:
         energy = self._energy(q)
-        rates = self._source_rates.annihilation_rates(energy, require_complete=False)
-        if self._source_rates.is_coherent:
-            rates["g g"] = self._source_photon_rate(energy)
+        rates = self._source_rates.s_channel_rates(energy)
         if complete:
             self._source_complete(energy)
         rates["a a"] = self._source_pair_rate(energy)
@@ -1148,9 +1141,9 @@ class _SourceMediator(PseudoScalarMediator):
             flavor = final_state.partition(" ")[0]
             active &= effective_fermion_couplings(self.evaluation_source)[flavor] != 0
         if np.any(active):
-            result[active] = self._source_rates.annihilation_rates(
-                energy[active], require_complete=False
-            )[final_state]
+            result[active] = self._source_rates.s_channel_rates(energy[active])[
+                final_state
+            ]
         return _result(result)
 
     def annihilation_sigma_v_funcs(self) -> dict[str, Callable]:

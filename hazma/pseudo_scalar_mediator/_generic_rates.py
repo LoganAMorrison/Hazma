@@ -298,11 +298,8 @@ class GenericSourceRates:
                 energy, additional_cuts=self.additional_cuts(energy)
             )
         width = self.propagator_width()
-        denominator = (
-            energy**2
-            - self.source.mediator_mass_mev**2
-            + 1j * self.source.mediator_mass_mev * width
-        )
+        mass = self.source.mediator_mass_mev
+        denominator = (energy - mass) * (energy + mass) + 1j * mass * width
         if np.any(denominator == 0):
             raise ValueError(
                 "The isolated unit response has an undamped singular pole."
@@ -415,67 +412,111 @@ class GenericSourceRates:
             mass = masses[index]
             cuts = self.cut_matrices(float(mass))
             supported[index] = True
+            mode = vectors[:, index]
             for name, cut in cuts.items():
-                widths[name][index] = float(_contract(vectors[:, index], cut) / mass)
+                if name == "g g":
+                    # Contract before squaring to preserve suppressed photon widths.
+                    amplitude = self.neutral_system.photon_couplings(mass) @ mode
+                    widths[name][index] = mass**3 * abs(amplitude) ** 2 / (64 * np.pi)
+                else:
+                    widths[name][index] = float(_contract(mode, cut) / mass)
         poles = masses.astype(complex) - 0.5j * sum(widths.values())
         return NarrowNeutralModes(masses, vectors, widths, poles, supported)
 
-    def annihilation_rates(
-        self, q: ArrayLike, *, require_complete: bool = True
-    ) -> dict[str, ArrayLike]:
-        """Return per-pair exclusive Møller rates and optionally total, in MeV^-2.
+    def s_channel_rates(self, q: ArrayLike) -> dict[str, ArrayLike]:
+        """Return resolved s-channel Møller rates in MeV^-2, without pair evaluation.
 
-        q is a nonnegative CM energy in MeV and vectorizes. Resolved-only
-        requests omit the total. Complete requests reject missing active
-        physical-mode pairs, four-pion and three-mediator production.
+        q is a nonnegative CM energy in MeV and vectorizes. This exclusive
+        sector includes its own physical cuts and propagator guards, with
+        neither a completeness claim nor a t/u pair-kinematics dependency.
         """
         energy = _nonnegative(q, "q")
         channels = ["g g", "e e", "mu mu", "tau tau"]
-        if not self.is_coherent:
-            channels += ["a a"]
         if self.is_coherent:
             channels += ["pi pi pi0", "pi0 pi0 pi0", "pi pi g"]
             if self.source.theory == "hls":
                 channels += ["omega g", "phi g"]
         rates = {name: np.zeros_like(energy) for name in channels}
-        active = energy >= 2 * self.source.dm_mass_mev
-        active &= bool(self.source.g_s or self.source.g_p)
+        active = (energy >= 2 * self.source.dm_mass_mev) & bool(
+            self.source.g_s or self.source.g_p
+        )
         if np.any(active):
             selected = self._energies(energy[active])
-            if require_complete:
-                self._require_complete(selected)
-            response = self.unit_response(selected)
+            if self.is_coherent:
+                additional = self.additional_cuts(selected)
+                cuts = {
+                    _LABELS[name]: cut
+                    for name, cut in self.neutral_system.cut_matrices(
+                        selected, additional_cuts=additional
+                    ).items()
+                    if name != "gamma gamma"
+                }
+                response = self.neutral_system.unit_response(
+                    selected, additional_cuts=additional
+                )
+                rates["g g"][active] = self.neutral_system.photon_rate(
+                    selected, additional_cuts=additional
+                )
+            else:
+                cuts = self.cut_matrices(selected)
+                response = self.unit_response(selected)
             density = _mixed_cp.incoming_density(
-                selected,
-                self.source.dm_mass_mev,
-                self.source.g_s,
-                self.source.g_p,
+                selected, self.source.dm_mass_mev, self.source.g_s, self.source.g_p
             )
             factor = 2 * np.asarray(density) / selected**2
-            for name, cut in self.cut_matrices(selected).items():
+            for name, cut in cuts.items():
                 if name != "x x":
                     rates[name][active] = factor * _contract(response, cut)
-            if not self.is_coherent:
-                if self.source.g_s == 0:
-                    pair = _pair.annihilation_rate(
-                        selected,
-                        self.source.dm_mass_mev,
-                        self.source.mediator_mass_mev,
-                        self.source.g_p,
-                    )
-                else:
-                    pair = _mixed_cp.pair_annihilation_rate(
-                        selected,
-                        self.source.dm_mass_mev,
-                        self.source.mediator_mass_mev,
-                        self.source.g_s,
-                        self.source.g_p,
-                    )
-                rates["a a"][active] = pair
-        result = {name: _result(value) for name, value in rates.items()}
+        return {name: _result(value) for name, value in rates.items()}
+
+    def isolated_pair_rate(self, q: ArrayLike) -> ArrayLike:
+        """Return isolated identical-aa t/u Møller rates in MeV^-2.
+
+        q is a nonnegative CM energy in MeV and vectorizes. No s-channel
+        propagator or width is evaluated. Coherent physical-mode pairs
+        require their separate projected-coupling prescription.
+        """
+        if self.is_coherent:
+            raise ValueError("The isolated pair kernel cannot select coherent modes.")
+        if self.source.g_s == 0:
+            return _pair.annihilation_rate(
+                q,
+                self.source.dm_mass_mev,
+                self.source.mediator_mass_mev,
+                self.source.g_p,
+            )
+        return _mixed_cp.pair_annihilation_rate(
+            q,
+            self.source.dm_mass_mev,
+            self.source.mediator_mass_mev,
+            self.source.g_s,
+            self.source.g_p,
+        )
+
+    def annihilation_rates(
+        self,
+        q: ArrayLike,
+        *,
+        require_complete: bool = True,
+    ) -> dict[str, ArrayLike]:
+        """Return per-pair resolved rates and optionally their total, in MeV^-2.
+
+        q is a nonnegative CM energy in MeV and vectorizes. Complete requests
+        reject missing active physical-mode pairs and higher multiplicities.
+        Resolved-only requests still evaluate both available rate sectors.
+        """
+        energy = _nonnegative(q, "q")
+        active = (energy >= 2 * self.source.dm_mass_mev) & bool(
+            self.source.g_s or self.source.g_p
+        )
+        if require_complete and np.any(active):
+            self._require_complete(self._energies(energy[active]))
+        rates = self.s_channel_rates(energy)
+        if not self.is_coherent:
+            rates["a a"] = self.isolated_pair_rate(energy)
         if require_complete:
-            result["total"] = sum(result.values())
-        return result
+            rates["total"] = sum(rates.values())
+        return rates
 
     def _require_complete(self, energy: np.ndarray) -> None:
         if self.is_coherent:

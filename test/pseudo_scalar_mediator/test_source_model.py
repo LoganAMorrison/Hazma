@@ -262,6 +262,24 @@ def test_explicit_zero_override_off_pole_and_coupled_singularity() -> None:
     with pytest.raises(ValueError, match="undamped singular pole"):
         zero.annihilation_sigma_v_funcs()["e e"](250.0)
 
+    # At one ulp the factored pole distance retains float64 relative precision.
+    q = np.nextafter(250.0, [-np.inf, np.inf])
+    expected_neighbors = (
+        0.2**2
+        * 0.008**2
+        * q**2
+        * np.sqrt(1 - (2 * parameters.electron_mass / q) ** 2)
+        / (8 * np.pi * (q - 250) ** 2 * (q + 250) ** 2)
+    )
+    np.testing.assert_allclose(
+        zero.annihilation_sigma_v(q)["e e"], expected_neighbors, rtol=3e-15, atol=0
+    )
+
+    pair = zero.annihilation_sigma_v_funcs()["a a"]
+    assert pair(250.0) == 0
+    assert pair(510.0) > 0
+    np.testing.assert_array_equal(pair(np.array([250.0, 510.0])), [0, pair(510.0)])
+
 
 def test_exact_rest_missing_pair_guard_tracks_nonzero_incoming_spin() -> None:
     source = PseudoScalarSource(
@@ -301,10 +319,10 @@ def test_public_coherent_photon_uses_stable_common_cut_numerator() -> None:
     )
     assert expected > 0
     assert model.annihilation_sigma_v(300.0)["g g"] == pytest.approx(
-        expected, rel=2e-14
+        expected, rel=2e-14, abs=0
     )
     assert model.annihilation_sigma_v_funcs()["g g"](300.0) == pytest.approx(
-        expected, rel=2e-14
+        expected, rel=2e-14, abs=0
     )
 
 
@@ -322,3 +340,73 @@ def test_mixed_rest_presence_survives_an_underflowing_coupling_product() -> None
     model = PseudoScalarMediator.from_source(source, anomaly_mass=850.0)
     with pytest.raises(ValueError, match="other mixed physical-mode pairs"):
         model.annihilation_sigma_v(300.0)
+
+
+def test_exclusive_isolated_s_channels_ignore_unresolved_pair_kinematics() -> None:
+    source = PseudoScalarSource(
+        dm_mass_mev=1e-6,
+        mediator_mass_mev=1e-3,
+        scale_mev=1e6,
+        g_s=0.1,
+        g_p=0.2,
+        g_f={"e": 0.008},
+    )
+    model = PseudoScalarMediator.from_source(source)
+    rates = model.annihilation_sigma_v_funcs()
+    with pytest.raises(ValueError, match="Collinear"):
+        rates["a a"](500.0)
+    for name in ("e e", "g g"):
+        value = rates[name](500.0)
+        assert 0 < value < np.inf
+        np.testing.assert_array_equal(rates[name](np.array([0.0, 500.0])), [0, value])
+
+
+def test_suppressed_photon_only_mode_keeps_physical_branch() -> None:
+    source = PseudoScalarSource(
+        dm_mass_mev=65,
+        mediator_mass_mev=55,
+        scale_mev=1e6,
+        g_p=0.31,
+        c_f={"u": 1.0, "d": -1.0},
+        c_gamma=0.3971063516332237,
+    )
+    model = PseudoScalarMediator.from_source(source, anomaly_mass=850.0)
+    # Cancellation amplifies eigensolver roundoff. Project the amplitude in
+    # the same generalized basis so this pin is portable across LAPACK builds.
+    neutral = model._source_rates.neutral_system
+    squares, vectors = eigh(neutral.mass_matrix, neutral.kinetic_matrix)
+    mass = np.sqrt(squares[0])
+    vertex = neutral.photon_couplings(mass) @ vectors[:, 0]
+    expected = mass**3 * abs(vertex) ** 2 / (64 * np.pi)
+    suppressed_width_ceiling_mev = 1e-29
+    assert 0 < expected < suppressed_width_ceiling_mev
+    assert model.partial_widths()["g g"] == pytest.approx(expected, rel=2e-14, abs=0)
+    assert model.decay_branching_fractions()["g g"] == 1
+
+
+def test_coherent_mixed_photon_rate_above_rest_against_dense_inverse() -> None:
+    source = PseudoScalarSource(
+        dm_mass_mev=40,
+        mediator_mass_mev=320,
+        scale_mev=1e6,
+        g_p=0.07,
+        g_s=0.19,
+        c_f={"u": 1.0, "d": -1.0},
+    )
+    model = PseudoScalarMediator.from_source(source, anomaly_mass=850.0)
+    engine = model._source_rates
+    neutral = engine.neutral_system
+    q = 180.0
+    kernel = (
+        q**2 * neutral.kinetic_matrix
+        - neutral.mass_matrix
+        + 1j * sum(engine.cut_matrices(q).values())
+    )
+    response = np.linalg.solve(kernel, [1.0, 0.0, 0.0, 0.0])
+    amplitude = neutral.photon_couplings(q) @ response
+    spin = source.g_p**2 + source.g_s**2 * (1 - (2 * model.mx / q) ** 2)
+    expected = q**4 * spin * abs(amplitude) ** 2 / (64 * np.pi)
+    # Allow roundoff between the selected-basis solve and canonical determinants.
+    assert model.annihilation_sigma_v(q)["g g"] == pytest.approx(
+        expected, rel=2e-13, abs=0
+    )
