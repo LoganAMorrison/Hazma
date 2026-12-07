@@ -12,6 +12,7 @@
 //! and returns one value per sample, or per bin between consecutive edges.
 
 mod pairs;
+mod pion;
 mod uv;
 
 use numpy::{IntoPyArray, PyArray1, PyArray2, PyReadonlyArray1};
@@ -591,6 +592,7 @@ fn pair_radiation_cascade<'py>(
 
 pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     pairs::register(module)?;
+    pion::register(module)?;
     module.add_function(wrap_pyfunction!(fermion_pair_densities, module)?)?;
     module.add_function(wrap_pyfunction!(fermion_pair_helicity_density, module)?)?;
     module.add_function(wrap_pyfunction!(muon_pair_yields, module)?)?;

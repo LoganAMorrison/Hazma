@@ -8,9 +8,8 @@ from scipy.integrate import quad
 from scipy.linalg import eigh
 
 from hazma import parameters
+from hazma.pseudo_scalar_mediator import PseudoScalarMediator, PseudoScalarSource
 from hazma.pseudo_scalar_mediator._generic_rates import GenericSourceRates
-from hazma.pseudo_scalar_mediator._model import PseudoScalarMediator
-from hazma.pseudo_scalar_mediator._source import PseudoScalarSource
 from hazma.theory import TheoryAnn
 
 
@@ -117,21 +116,13 @@ def test_source_rates_preserve_exclusive_hadrons_and_complete_guards() -> None:
     assert all(np.isfinite(m + w) for m, w in model.annihilation_resonances())
 
 
-def test_generic_active_spectra_remain_explicitly_guarded() -> None:
+def test_generic_lepton_spectra_bind_and_closed_channels_remain_zero() -> None:
     model = PseudoScalarMediator.from_source(sources()[3])
-    queries = [
-        lambda: model.dnde_photon(10.0, 180.0, "e e"),
-        lambda: model.dnde_positron(10.0, 180.0, "e e"),
-        lambda: model.dnde_neutrino(10.0, 180.0, "e e"),
-        lambda: model.total_spectrum(np.array([10.0]), 180.0),
-        lambda: model.gamma_ray_lines(180.0),
-        lambda: model.positron_lines(180.0),
-        lambda: model.total_conv_spectrum_fn(1.0, 100.0, 180.0, lambda _: 0.1),
-        model.cmb_limit,
-    ]
-    for query in queries:
-        with pytest.raises(NotImplementedError, match="source-yield adapter"):
-            query()
+    assert model.dnde_photon(10.0, 180.0, "e e") > 0
+    assert model.dnde_positron(10.0, 180.0, "e e") == 0
+    assert np.all(model.dnde_neutrino(10.0, 180.0, "e e") == 0)
+    assert model.gamma_ray_lines(180.0)["g g"]["bf"] > 0
+    assert model.positron_lines(180.0)["e e"]["bf"] > 0
     assert model.dnde_photon(10.0, 79.0, "e e") == 0
     assert model.total_spectrum(np.array([10.0]), 79.0) == pytest.approx([0.0])
     assert model.annihilation_sigma_v_funcs()["mu mu"](1e4) == 0

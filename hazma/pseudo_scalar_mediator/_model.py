@@ -12,17 +12,19 @@ from scipy.interpolate import InterpolatedUnivariateSpline
 from scipy.linalg import eigh
 
 from hazma import parameters, spectra
+from hazma.cmb import f_eff_ep, f_eff_g, vx_cmb
 from hazma.spectra.altarelli_parisi import dnde_photon_ap_fermion
 from hazma.spectra.boost import boost_delta_function
 from hazma.theory import TheoryAnn
 from hazma.utils import RealOrRealArray  # noqa: TC001 - runtime annotations
 
-from . import _lepton_photons, _mixed_cp, _pair, _rates
+from . import _generic_yields, _lepton_photons, _mixed_cp, _pair, _rates
 from ._coherent_flavor import NarrowNeutralModes  # noqa: TC001 - runtime annotations
 from ._generic_rates import GenericSourceRates
 from ._matching import effective_fermion_couplings
 from ._neutral import NeutralPionSystem
 from ._source import PseudoScalarSource
+from ._three_pion import PionMarginal
 
 _CHANNELS = ("e e", "mu mu", "g g", "pi pi pi0", "pi0 pi0 pi0", "a a")
 _HADRONIC = {"pi pi pi0": "pi+ pi- pi0", "pi0 pi0 pi0": "pi0 pi0 pi0"}
@@ -31,6 +33,9 @@ _MAX_EXPANSION = 0.1
 _MIN_OVERLAP_DIFFERENCE = 0.1
 _MAX_WIDTH_RATIO = 1e-3
 _HBAR_C_MEV_MM = 1.973269804e-10
+_SOURCE_REST_ORDER = 1024
+_SOURCE_DEPOSITION_ORDER = 2048
+_SOURCE_MARGINAL_TOL = 1e-5
 
 
 def _real(value: RealOrRealArray, name: str) -> np.ndarray:
@@ -160,7 +165,12 @@ class PseudoScalarMediator(TheoryAnn):
             representative choices remain in ``source``; ``evaluation_source``
             records the chosen representative, evaluated canonically regardless
             of the raw Q_a request. Generic stable yields and observations
-            raise until a supported source-yield adapter is installed.
+            use the selected conditional source-yield providers. Pion decays
+            retain their production Lorentz factors when physical decay masses
+            are inserted. Charged-pion leptons and neutrinos retain muon
+            polarization; radiative photon and vector-decay tables retain their
+            declared approximations. In particular transverse V-gamma production
+            uses unpolarized inclusive vector-decay tables.
         """
         if not isinstance(source, PseudoScalarSource):
             raise ValueError("source must be a PseudoScalarSource.")
@@ -495,8 +505,11 @@ class PseudoScalarMediator(TheoryAnn):
         q: float,
         product: str,
         branching: dict[str, float],
+        *,
+        decay_mass: float | None = None,
     ) -> np.ndarray:
-        _, beta = _pair.pair_kinematics(q, self.ma)
+        mediator_mass = self.ma if decay_mass is None else decay_mass
+        _, beta = _pair.pair_kinematics(q, mediator_mass)
         result = np.zeros(
             (3, *energies.shape) if product == "neutrino" else energies.shape
         )
@@ -512,22 +525,24 @@ class PseudoScalarMediator(TheoryAnn):
                 def fsr(rest: float, mass: float = mass) -> float:
                     return (
                         2
-                        * dnde_photon_ap_fermion(np.array([rest]), self.ma**2, mass)[0]
+                        * dnde_photon_ap_fermion(
+                            np.array([rest]), mediator_mass**2, mass
+                        )[0]
                     )
 
-                endpoint = self.ma / 2 * (1 - (2 * mass / self.ma) ** 2)
+                endpoint = mediator_mass / 2 * (1 - (2 * mass / mediator_mass) ** 2)
                 result += weight * self._boost_supported(fsr, energies, beta, endpoint)
             if fs != "mu mu":
                 continue
-            mu_beta = float(_rates._beta(np.asarray(self.ma), np.asarray(mass)))
-            mu_gamma = self.ma / (2 * mass)
+            mu_beta = float(_rates._beta(np.asarray(mediator_mass), np.asarray(mass)))
+            mu_gamma = mediator_mass / (2 * mass)
             rest_momentum = (mass**2 - parameters.electron_mass**2) / (2 * mass)
             if product == "positron":
                 rest_energy = (mass**2 + parameters.electron_mass**2) / (2 * mass)
                 endpoint = mu_gamma * (rest_energy + mu_beta * rest_momentum)
 
                 def positrons(rest: float) -> float:
-                    return spectra.dnde_positron_muon(rest, self.ma / 2)
+                    return spectra.dnde_positron_muon(rest, mediator_mass / 2)
 
                 result += weight * self._boost_supported(
                     positrons,
@@ -540,7 +555,7 @@ class PseudoScalarMediator(TheoryAnn):
                 endpoint = mu_gamma * (1 + mu_beta) * rest_momentum
 
                 def photons(rest: float) -> float:
-                    return 2 * spectra.dnde_photon_muon(rest, self.ma / 2)
+                    return 2 * spectra.dnde_photon_muon(rest, mediator_mass / 2)
 
                 result += weight * self._boost_supported(
                     photons, energies, beta, endpoint
@@ -550,7 +565,12 @@ class PseudoScalarMediator(TheoryAnn):
                 for flavor in (0, 1):
 
                     def neutrinos(rest: float, flavor: int = flavor) -> float:
-                        return 2 * spectra.dnde_neutrino_muon(rest, self.ma / 2)[flavor]
+                        return (
+                            2
+                            * spectra.dnde_neutrino_muon(rest, mediator_mass / 2)[
+                                flavor
+                            ]
+                        )
 
                     result[flavor] += weight * self._boost_supported(
                         neutrinos,
@@ -775,7 +795,7 @@ class PseudoScalarMediator(TheoryAnn):
                 product,
                 branching,
             )
-            for fs in _CHANNELS:
+            for fs in bfs:
                 if fs != "a a" and bfs[fs]:
                     result += bfs[fs] * self._yield(energies, e_cm, fs, product)
             return result
@@ -1177,14 +1197,80 @@ class _SourceMediator(PseudoScalarMediator):
     ) -> np.ndarray:
         energy = self._energy(cme)
         rates = self._source_all_rates(energy, complete=True)
-        if product is not None and np.any(np.asarray(rates["total"]) != 0):
-            raise NotImplementedError(
-                "Generic source spectra require the source-yield adapter."
-            )
+        if product is not None:
+            if np.any(np.asarray(rates["tau tau"]) != 0):
+                raise NotImplementedError("Active tau decay spectra are unavailable.")
+            if np.any(np.asarray(rates["a a"]) != 0):
+                for q in energy[np.asarray(rates["a a"]) != 0]:
+                    self._pair_decays(float(q))
         return energy
 
+    @cached_property
+    def _source_decay_mode(self) -> tuple[float, np.ndarray]:
+        if not self._source_rates.is_coherent:
+            return self.ma, np.array([1.0])
+        index = self._source_mode_index()
+        return (
+            float(self._source_modes[0][index]),
+            self._source_modes[1][:, index].copy(),
+        )
+
+    def _pair_decays(self, q: float) -> dict[str, float]:
+        mass, _ = self._source_decay_mode
+        widths = self.partial_widths()
+        width = widths["total"]
+        if width <= 0 or width / mass >= _MAX_WIDTH_RATIO:
+            raise ValueError(
+                "Pair cascades require positive narrow physical decay width."
+            )
+        if width <= _HBAR_C_MEV_MM:
+            raise ValueError("Prompt pair cascades require c*tau < 1 mm.")
+        if q - 2 * mass <= 10 * width:
+            raise ValueError("On-shell pair cascades require q-2m_mode > 10Gamma_mode.")
+        return {fs: value / width for fs, value in widths.items() if fs != "total"}
+
+    def _source_hadronic_yield(
+        self,
+        energies: np.ndarray,
+        q: float,
+        fs: str,
+        product: str,
+        response: np.ndarray,
+    ) -> np.ndarray:
+        if fs in _HADRONIC:
+            result = _generic_yields.three_pion_spectrum(
+                energies,
+                q,
+                provider=self._source_rates.three_pion,
+                response=response,
+                channel=_HADRONIC[fs],
+                product=product,
+            )
+        elif fs == "pi pi g":
+            result = _generic_yields.pipi_gamma_spectrum(
+                energies,
+                q,
+                form_factor=self._source_rates.pion_form_factor,
+                response=response,
+                product=product,
+                pion_mass=self._source_rates.radiative_vertices.pion_mass,
+            )
+        else:
+            channel = {"omega g": "omega gamma", "phi g": "phi gamma"}[fs]
+            result = _generic_yields.vector_gamma_spectrum(
+                energies,
+                q,
+                channel=channel,
+                product=product,
+            )
+        return np.asarray(result)
+
     def _yield(
-        self, energies: RealOrRealArray, cme: float, final_state: str, product: str
+        self,
+        energies: RealOrRealArray,
+        cme: float,
+        final_state: str,
+        product: str,
     ) -> RealOrRealArray:
         if self._energy(cme).ndim:
             raise ValueError("Per-event source spectra require scalar cme in MeV.")
@@ -1194,12 +1280,30 @@ class _SourceMediator(PseudoScalarMediator):
         shape = (3, *values.shape) if product == "neutrino" else values.shape
         if self._rate(final_state, cme) == 0:
             return _result(np.zeros(shape))
-        raise NotImplementedError(
-            "Generic source spectra require the source-yield adapter."
-        )
+        flat = values.ravel()
+        if final_state in ("e e", "mu mu"):
+            result = self._lepton_yield(flat, cme, final_state, product)
+        elif final_state == "g g":
+            result = np.zeros((3, *flat.shape) if product == "neutrino" else flat.shape)
+        elif final_state == "tau tau":
+            raise NotImplementedError("Active tau decay spectra are unavailable.")
+        elif final_state == "a a":
+            result = self._pair_yield(flat, cme, product)
+        else:
+            result = self._source_hadronic_yield(
+                flat,
+                cme,
+                final_state,
+                product,
+                self._source_rates.unit_response(cme),
+            )
+        return _result(np.asarray(result).reshape(shape))
 
     def _weighted(
-        self, energies: RealOrRealArray, cme: float, product: str
+        self,
+        energies: RealOrRealArray,
+        cme: float,
+        product: str,
     ) -> dict[str, RealOrRealArray]:
         self._complete(cme, product=product)
         if self._energy(cme).ndim:
@@ -1208,11 +1312,866 @@ class _SourceMediator(PseudoScalarMediator):
         if np.any(values < 0):
             raise ValueError("Product energies must be nonnegative, in MeV.")
         shape = (3, *values.shape) if product == "neutrino" else values.shape
+        branches = self.annihilation_branching_fractions(cme)
         result = {
-            fs: _result(np.zeros(shape)) for fs in self.list_annihilation_final_states()
+            fs: (
+                branches[fs] * self._yield(values, cme, fs, product)
+                if branches[fs]
+                else _result(np.zeros(shape))
+            )
+            for fs in branches
         }
-        result["total"] = _result(np.zeros(shape))
+        result["total"] = sum(result.values())
         return result
+
+    def _pair_box(self, q: float, product: str) -> tuple[float, float, float]:
+        mass, _ = self._source_decay_mode
+        branches = self._pair_decays(q)
+        _, beta = _pair.pair_kinematics(q, mass)
+        count = 4 * branches["g g"] if product == "photon" else 2 * branches["e e"]
+        speed = (
+            1.0
+            if product == "photon"
+            else (
+                np.sqrt(1 - (2 * parameters.electron_mass / mass) ** 2)
+                if count
+                else 0.0
+            )
+        )
+        half = q / 4 * beta * speed if count else 0.0
+        return q / 4 - half, q / 4 + half, count
+
+    def _pair_yield(self, energies: np.ndarray, q: float, product: str) -> np.ndarray:
+        mass, _ = self._source_decay_mode
+        branches = self._pair_decays(q)
+        _, beta = _pair.pair_kinematics(q, mass)
+        result = self._pair_lepton_yield(energies, q, product, branches)
+        if product == "photon":
+            result += _pair.photon_line_box(energies, q, mass, branches["g g"])
+        elif product == "positron" and branches["e e"]:
+            result += (
+                2
+                * branches["e e"]
+                * boost_delta_function(
+                    energies,
+                    mass / 2,
+                    parameters.electron_mass,
+                    beta,
+                )
+            )
+        return result
+
+    def _pair_lepton_yield(
+        self,
+        energies: np.ndarray,
+        q: float,
+        product: str,
+        branching: dict[str, float],
+    ) -> np.ndarray:
+        mass, _ = self._source_decay_mode
+        if branching.get("tau tau", 0):
+            raise NotImplementedError("Active tau decay spectra are unavailable.")
+        result = super()._pair_lepton_yield(
+            energies,
+            q,
+            product,
+            branching,
+            decay_mass=mass,
+        )
+        for fs, branch in branching.items():
+            if branch and fs not in ("g g", "x x", "e e", "mu mu", "tau tau"):
+                result += (
+                    2
+                    * branch
+                    * self._source_boost_hadronic(
+                        energies,
+                        q,
+                        fs,
+                        product,
+                    )
+                )
+        return result
+
+    @staticmethod
+    def _pion_decay_support(
+        charge: int,
+        production: np.ndarray,
+        production_mass: float,
+        product: str,
+        order: int,
+    ) -> tuple[list[float], list[float]]:
+        endpoints, edges = [], []
+        pion_mass = (
+            parameters.charged_pion_mass if charge else parameters.neutral_pion_mass
+        )
+        energy = pion_mass / production_mass * np.asarray(production)
+        momentum = np.sqrt(np.maximum((energy - pion_mass) * (energy + pion_mass), 0))
+        if product == "photon":
+            endpoints.extend(((energy + momentum) / 2).tolist())
+            if charge == 0:
+                edges.extend(((energy - momentum) / 2).tolist())
+                edges.extend(((energy + momentum) / 2).tolist())
+        elif product == "positron":
+            if charge < 0:
+                return endpoints, edges
+            if charge:
+                ratio = (parameters.electron_mass / pion_mass) ** 2
+                center = energy * (1 + ratio) / 2
+                span = momentum * (1 - ratio) / 2
+                edges.extend((center - span).tolist())
+                edges.extend((center + span).tolist())
+                endpoints.extend((center + span).tolist())
+            else:
+                endpoints.extend(
+                    (
+                        (
+                            energy
+                            + momentum
+                            * np.sqrt(
+                                1 - (2 * parameters.electron_mass / pion_mass) ** 2
+                            )
+                        )
+                        / 2
+                    ).tolist()
+                )
+        elif charge:
+            center = (pion_mass**2 - parameters.muon_mass**2) / (2 * pion_mass)
+            lo, hi = (
+                center * (energy - momentum) / pion_mass,
+                center * (energy + momentum) / pion_mass,
+            )
+            edges.extend(lo.tolist())
+            edges.extend(hi.tolist())
+            endpoints.extend(((energy + momentum) / 2).tolist())
+        return endpoints, edges
+
+    def _source_pair_pions(
+        self, fs: str, order: int
+    ) -> tuple[float, tuple[PionMarginal, ...]]:
+        mass, response = self._source_decay_mode
+        if fs in _HADRONIC:
+            provider = self._source_rates.three_pion
+            return provider.pion_mass, provider.marginal_nodes(
+                mass, channel=_HADRONIC[fs], response=response
+            )
+        if fs != "pi pi g":
+            raise NotImplementedError(
+                "Vector-open pair decays require complete high-energy widths."
+            )
+        return self._source_radiative_pions(128 if order <= _SOURCE_REST_ORDER else 256)
+
+    def _source_radiative_pions(
+        self, order: int
+    ) -> tuple[float, tuple[PionMarginal, ...]]:
+        """Marginalize the actual radiative Gram density before nested pion decays.
+
+        At pion kinetic energy T, y=m²+M(M-2Epi). The allowed photon energy
+        span is M(M-2Epi)(M-Epi +/- ppi)/(2y). Changing (t,z) to (Egamma,Epi)
+        gives the stable phase factor M² Egamma² (t-4m²)(1-z²)/(256pi³).
+        This is the same amputated kernel, not an independent production model.
+        """
+        mass, response = self._source_decay_mode
+        return self._source_radiative_marginals(mass, response, order)
+
+    def _source_radiative_marginals(
+        self,
+        mass: float,
+        response: np.ndarray,
+        order: int,
+    ) -> tuple[float, tuple[PionMarginal, ...]]:
+        pion = self._source_rates.radiative_vertices.pion_mass
+        excess = mass - 2 * pion
+        if excess <= 0:
+            raise ValueError("Conditional radiative pions require an open channel.")
+        nodes, weights = np.polynomial.legendre.leggauss(order)
+        angle = np.pi * (nodes + 1) / 2
+        kinetic = excess / 4 * (1 - np.cos(angle))
+        outer = excess * np.pi / 8 * np.sin(angle) * weights
+        energy = pion + kinetic
+        momentum = np.sqrt(kinetic * (kinetic + 2 * pion))
+        gap = excess - 2 * kinetic
+        invariant = pion * pion + mass * gap
+        center = mass * gap / (2 * invariant) * (mass - energy)
+        half = mass * gap / (2 * invariant) * momentum
+        photon = center[:, None] + half[:, None] * nodes
+        dipion_excess = excess * (mass + 2 * pion) - 2 * mass * photon
+        pair = 4 * pion * pion + dipion_excess
+        beta = np.sqrt(np.maximum(dipion_excess / pair, 0))
+        z = np.clip((gap[:, None] - photon) / (photon * beta), -1, 1)
+        phase = (
+            mass
+            * mass
+            * photon
+            * photon
+            * dipion_excess
+            * (1 - z * z)
+            / (256 * np.pi**3)
+        )
+        norm = float(
+            np.real(
+                np.vdot(
+                    response,
+                    self._source_rates.additional_cuts(mass)["pi pi gamma"] @ response,
+                )
+            )
+        )
+        marginals = []
+        for label, charge, cosine in (("pi+", 1, z), ("pi-", -1, -z)):
+            h = self._source_rates.pion_form_factor(mass, pair, cosine)
+            amplitude = np.sum(h.conj() * response, axis=-1)
+            raw = outer * half * np.sum(phase * abs(amplitude) ** 2 * weights, axis=-1)
+            total = float(np.sum(raw))
+            if total <= 0 or abs(total / norm - 1) > _SOURCE_MARGINAL_TOL:
+                raise ValueError(
+                    "Conditional radiative pion marginal quadrature did not converge."
+                )
+            marginals.append(PionMarginal(label, charge, energy, raw / total))
+        return pion, tuple(marginals)
+
+    @staticmethod
+    def _source_double_line(
+        energies: np.ndarray,
+        e0: float,
+        daughter_mass: float,
+        sinh_a: float,
+        sinh_b: float,
+    ) -> np.ndarray:
+        """Two isotropic boosts of one line, normalized per particle in MeV^-1.
+
+        The density is an allowed rapidity length divided by 4 sinh(a)
+        sinh(b) p0. This preserves massive-particle normalization, polarization
+        already included in a pion-rest response, and compressed line support.
+        """
+        if sinh_a == 0 or sinh_b == 0:
+            if e0 == daughter_mass:
+                raise ValueError("An atomic daughter at rest requires a line/bin API.")
+            moving = max(sinh_a, sinh_b)
+            if moving == 0:
+                raise ValueError("An unboosted atomic line requires a line/bin API.")
+            return np.asarray(
+                boost_delta_function(
+                    energies, e0, daughter_mass, moving / np.hypot(1, moving)
+                )
+            )
+        values = np.asarray(energies, dtype=np.longdouble)
+        result = np.zeros_like(values)
+        a, b = np.arcsinh(np.longdouble(sinh_a)), np.arcsinh(np.longdouble(sinh_b))
+        momentum = np.sqrt(
+            np.longdouble(e0 - daughter_mass) * np.longdouble(e0 + daughter_mass)
+        )
+        if momentum == 0:
+            center = (
+                np.longdouble(daughter_mass)
+                * np.hypot(1, np.longdouble(sinh_a))
+                * np.hypot(1, np.longdouble(sinh_b))
+            )
+            half = (
+                np.longdouble(daughter_mass)
+                * np.longdouble(sinh_a)
+                * np.longdouble(sinh_b)
+            )
+            return np.asarray(
+                np.where(abs(values - center) < half, 1 / (2 * half), 0.0), dtype=float
+            )
+        active = values > daughter_mass
+        if daughter_mass == 0:
+            ratio_log = np.log1p((values[active] - e0) / e0)
+            length = np.maximum(0, np.minimum(2 * min(a, b), a + b - abs(ratio_log)))
+        else:
+            t = np.arcsinh(
+                np.sqrt(
+                    (values[active] - daughter_mass) * (values[active] + daughter_mass)
+                )
+                / daughter_mass
+            )
+            r = np.arcsinh(momentum / daughter_mass)
+            length = np.maximum(
+                0, np.minimum(a + b, t + r) - np.maximum(abs(a - b), abs(t - r))
+            )
+        result[active] = length / (
+            4 * np.longdouble(sinh_a) * np.longdouble(sinh_b) * momentum
+        )
+        return np.asarray(result, dtype=float)
+
+    def _source_pion_rest(
+        self,
+        grid: np.ndarray,
+        charge: int,
+        product: str,
+    ) -> tuple[np.ndarray, list[tuple[int | None, float, float]]]:
+        """Prepare maintained pion-rest continua and exactly-once atomic weights."""
+        pion = parameters.charged_pion_mass if charge else parameters.neutral_pion_mass
+        lines = []
+        if charge == 0:
+            if product == "neutrino":
+                return np.zeros((3, grid.size)), lines
+            if product == "photon":
+                density = _generic_yields.dnde_photon_neutral_pion_dalitz(grid, pion)
+                # PDG branching used by the maintained neutral-pion photon
+                # kernel; its normalization is pinned against that kernel.
+                lines.append((None, pion / 2, 2 * 0.98823))
+            else:
+                density = _generic_yields.dnde_positron_neutral_pion(grid, pion)
+        elif product == "photon":
+            density = spectra.dnde_photon_charged_pion(grid, pion)
+        else:
+            # At exactly resting pion energy the maintained polarized kernel
+            # omits only prompt deltas. Its muon continuum already contains Bmu.
+            density = np.asarray(
+                _generic_yields._decays.charged_pion_yields(product, grid, False, pion)
+            )
+            if product == "positron":
+                density = density[0]
+            for flavor, mass in (
+                ((0, parameters.electron_mass), (1, parameters.muon_mass))
+                if product == "neutrino"
+                else ((None, parameters.electron_mass),)
+            ):
+                e0 = (
+                    (pion * pion + mass * mass) / (2 * pion)
+                    if product == "positron"
+                    else (pion * pion - mass * mass) / (2 * pion)
+                )
+                low, high = e0, e0
+                for _ in range(4):
+                    low = np.nextafter(low, 0.0)
+                    high = np.nextafter(high, np.inf)
+                # Bin counts retain the authoritative prompt branching and add
+                # negligible continuum over this eight-ulp interval.
+                counts = _generic_yields._decays.charged_pion_yields(
+                    product, np.array([low, high]), True, pion
+                )
+                count = float(counts[flavor if flavor is not None else 0, 0])
+                lines.append((flavor, e0, count))
+        return np.asarray(density), lines
+
+    def _source_rest_table(
+        self,
+        charge: int,
+        product: str,
+        lower: float,
+        order: int,
+    ) -> tuple[np.ndarray, np.ndarray, list[tuple[int | None, float, float]]]:
+        physical = (
+            parameters.charged_pion_mass if charge else parameters.neutral_pion_mass
+        )
+        daughter = parameters.electron_mass if product == "positron" else 0.0
+        maximum = (
+            physical / 2
+            if charge == 0
+            else (
+                physical * physical
+                + (
+                    daughter * daughter
+                    if product == "positron"
+                    else -parameters.electron_mass**2
+                )
+            )
+            / (2 * physical)
+        )
+        minimum = max(daughter, min(lower, maximum / 2))
+        features = []
+        if charge == 0 and product == "photon":
+            rho = (2 * parameters.electron_mass / physical) ** 2
+            x = rho * np.exp(np.linspace(0, np.sqrt(np.log(1 / rho)), order) ** 2)
+            features.extend(physical / 2 * (1 - x))
+        elif daughter:
+            features.extend(
+                maximum
+                - np.geomspace(np.spacing(maximum), maximum - daughter, order // 4)
+            )
+        grid = np.unique(
+            np.concatenate(
+                (
+                    np.geomspace(max(minimum, np.finfo(float).tiny), maximum, order),
+                    np.linspace(daughter, maximum, order),
+                    features,
+                )
+            )
+        )
+        grid = grid[(grid > daughter) & (grid >= minimum) & (grid <= maximum)]
+        if daughter:
+            grid = np.unique(np.concatenate(([np.nextafter(daughter, np.inf)], grid)))
+        density, lines = self._source_pion_rest(grid, charge, product)
+        return grid, density, lines
+
+    @staticmethod
+    def _source_boost_table(
+        density: np.ndarray,
+        energies: np.ndarray,
+        beta: float,
+        rest_energies: np.ndarray,
+        *,
+        mass: float = 0.0,
+    ) -> np.ndarray:
+        """Vectorized primitive of the maintained piecewise-linear boost rule.
+
+        Near-coincident primitive values fall back to the spline's direct
+        interval integral, retaining tiny endpoint overlaps and small boosts.
+        """
+        if beta < np.finfo(float).eps:
+            return np.interp(energies, rest_energies, density, left=0.0, right=0.0)
+        result = np.zeros_like(energies)
+        active = energies > mass
+        gamma = 1 / np.sqrt(1 - beta * beta)
+        momentum = np.sqrt((energies[active] - mass) * (energies[active] + mass))
+        lo = np.maximum(gamma * (energies[active] - beta * momentum), rest_energies[0])
+        hi = np.minimum(gamma * (energies[active] + beta * momentum), rest_energies[-1])
+        allowed = hi > lo
+        spline = InterpolatedUnivariateSpline(
+            rest_energies,
+            density / np.sqrt((rest_energies - mass) * (rest_energies + mass)),
+            k=1,
+        )
+        primitive = spline.antiderivative()
+        low, high = primitive(lo[allowed]), primitive(hi[allowed])
+        values = high - low
+        narrow = abs(values) < 1e-6 * np.maximum(abs(low), abs(high))
+        values[narrow] = [
+            spline.integral(a, b)
+            for a, b in zip(lo[allowed][narrow], hi[allowed][narrow], strict=True)
+        ]
+        selected = np.zeros_like(lo)
+        selected[allowed] = values / (2 * beta * gamma)
+        result[active] = selected
+        return result
+
+    def _source_pair_continuum(
+        self,
+        grid: np.ndarray,
+        marginals: tuple[PionMarginal, ...],
+        production_mass: float,
+        product: str,
+        order: int,
+    ) -> tuple[np.ndarray, list[tuple[int | None, float, float, float]]]:
+        daughter = parameters.electron_mass if product == "positron" else 0.0
+        rest_data = {}
+        atoms = []
+        continuum = np.zeros((3, grid.size) if product == "neutrino" else grid.size)
+        for pion in marginals:
+            charge = pion.charge
+            if (product == "positron" and charge < 0) or (
+                product == "neutrino" and charge == 0
+            ):
+                continue
+            excess = (pion.energies.ravel() - production_mass) / production_mass
+            boosts = np.sqrt(np.maximum(excess * (2 + excess), 0))
+            if bool(charge) not in rest_data:
+                max_doppler = max(
+                    float(
+                        np.max(
+                            1
+                            + (p.energies - production_mass) / production_mass
+                            + np.sqrt(
+                                np.maximum(
+                                    (p.energies - production_mass)
+                                    / production_mass
+                                    * (
+                                        2
+                                        + (p.energies - production_mass)
+                                        / production_mass
+                                    ),
+                                    0,
+                                )
+                            )
+                        )
+                    )
+                    for p in marginals
+                    if bool(p.charge) == bool(charge)
+                )
+                rest_data[bool(charge)] = self._source_rest_table(
+                    charge,
+                    product,
+                    float(grid[0]) / max_doppler,
+                    order,
+                )
+            rest_grid, rest_density, lines = rest_data[bool(charge)]
+            for boost, weight in zip(boosts, pion.weights.ravel(), strict=True):
+                beta_p = float(boost / np.hypot(1, boost))
+                if product == "neutrino":
+                    for flavor, row in enumerate(rest_density):
+                        if np.any(row):
+                            continuum[flavor] += weight * self._source_boost_table(
+                                row, grid, beta_p, rest_energies=rest_grid
+                            )
+                else:
+                    continuum += weight * self._source_boost_table(
+                        rest_density,
+                        grid,
+                        beta_p,
+                        mass=daughter,
+                        rest_energies=rest_grid,
+                    )
+                for flavor, e0, count in lines:
+                    atoms.append((flavor, e0, weight * count, float(boost)))
+        return continuum, atoms
+
+    def _source_pair_grid(
+        self,
+        marginals: tuple[PionMarginal, ...],
+        production_mass: float,
+        product: str,
+        lower: float,
+        order: int,
+    ) -> np.ndarray | None:
+        daughter = parameters.electron_mass if product == "positron" else 0.0
+        upper, features = [], []
+        for pion in marginals:
+            if (product == "positron" and pion.charge < 0) or (
+                product == "neutrino" and pion.charge == 0
+            ):
+                continue
+            ends, edges = self._pion_decay_support(
+                pion.charge, pion.energies.ravel(), production_mass, product, order
+            )
+            upper.extend(ends)
+            features.extend(edges)
+            if pion.charge == 0 and product == "photon":
+                physical = parameters.neutral_pion_mass
+                rho = (2 * parameters.electron_mass / physical) ** 2
+                x = rho * np.exp(np.linspace(0, np.sqrt(np.log(1 / rho)), 32) ** 2)
+                critical = physical / 2 * (1 - x)
+                excess = (pion.energies.ravel() - production_mass) / production_mass
+                gamma = 1 + excess
+                sinh = np.sqrt(np.maximum(excess * (2 + excess), 0))
+                features.extend((critical[:, None] * (gamma + sinh)).ravel())
+                features.extend((critical[:, None] / (gamma + sinh)).ravel())
+        maximum = max(upper, default=0.0)
+        if maximum <= daughter:
+            return None
+        # Smooth continuum preparation is independent of the narrow primary
+        # boxes. Their actual endpoints are evaluated analytically below.
+        minimum = max(daughter, min(lower, maximum / 2))
+        grid = np.unique(
+            np.concatenate(
+                (
+                    np.geomspace(max(minimum, np.finfo(float).tiny), maximum, order),
+                    np.linspace(daughter, maximum, order),
+                    np.asarray(features),
+                )
+            )
+        )
+        grid = grid[(grid > daughter) & (grid >= minimum) & (grid <= maximum)]
+        if daughter:
+            grid = np.unique(np.concatenate(([np.nextafter(daughter, np.inf)], grid)))
+        return grid
+
+    def _source_boost_hadronic(
+        self,
+        energies: np.ndarray,
+        q: float,
+        fs: str,
+        product: str,
+        *,
+        order: int = _SOURCE_REST_ORDER,
+    ) -> np.ndarray:
+        """Fold the actual conditional pions through two isotropic boosts.
+
+        Pion-rest polarized continua are prepared once per observation, then
+        boosted numerically. Prompt pion lines use exact rapidity support.
+        The decay-mode eigenvector, never the scattering response, fixes the
+        normalized production marginals. No energy table persists on the model.
+        """
+        mass, response = self._source_decay_mode
+        production_mass, marginals = self._source_pair_pions(fs, order)
+        _, beta_a = _pair.pair_kinematics(q, mass)
+        gamma_a = q / (2 * mass)
+        sinh_b = gamma_a * beta_a
+        daughter = parameters.electron_mass if product == "positron" else 0.0
+        shape = (3, *energies.shape) if product == "neutrino" else energies.shape
+        result = np.zeros(shape)
+        active = energies > daughter
+        if not np.any(active):
+            return result
+        momentum = np.sqrt(
+            (energies[active] - daughter) * (energies[active] + daughter)
+        )
+        lower = max(
+            daughter, float(np.min(gamma_a * (energies[active] - beta_a * momentum)))
+        )
+        grid = self._source_pair_grid(marginals, production_mass, product, lower, order)
+        if grid is None:
+            return result
+        continuum, atoms = self._source_pair_continuum(
+            grid, marginals, production_mass, product, order
+        )
+        for flavor, e0, count, sinh_p in atoms:
+            line = count * self._source_double_line(
+                energies, e0, daughter, sinh_p, sinh_b
+            )
+            if flavor is None:
+                result += line
+            else:
+                result[flavor] += line
+        if fs == "pi pi g" and product == "photon":
+            pion = production_mass
+            endpoint = (mass - 2 * pion) * (mass + 2 * pion) / (2 * mass)
+            prompt_grid = np.unique(
+                np.concatenate(
+                    (
+                        np.linspace(0, endpoint, order),
+                        np.geomspace(
+                            max(min(lower, endpoint / 2), np.finfo(float).tiny),
+                            endpoint,
+                            order,
+                        ),
+                    )
+                )
+            )
+            prompt_grid = prompt_grid[prompt_grid > 0]
+            prompt = _generic_yields.pipi_gamma_prompt(
+                prompt_grid,
+                mass,
+                form_factor=self._source_rates.pion_form_factor,
+                response=response,
+                pion_mass=pion,
+                order=64 if order <= _SOURCE_REST_ORDER else 96,
+            )
+            result += self._source_boost_table(
+                prompt, energies, beta_a, rest_energies=prompt_grid
+            )
+        if product == "neutrino":
+            result += np.array(
+                [
+                    (
+                        self._source_boost_table(
+                            row, energies, beta_a, rest_energies=grid
+                        )
+                        if np.any(row)
+                        else np.zeros_like(energies)
+                    )
+                    for row in continuum
+                ]
+            )
+        else:
+            result += self._source_boost_table(
+                continuum, energies, beta_a, mass=daughter, rest_energies=grid
+            )
+        return result
+
+    def _source_observation_component(
+        self,
+        energies: np.ndarray,
+        q: float,
+        fs: str,
+        product: str,
+        *,
+        order: int = 128,
+    ) -> np.ndarray:
+        """Prepare nested pion folds once, retaining their actual coherent marginal."""
+        response = self._source_rates.unit_response(q)
+        if fs == "pi pi g":
+            pion, marginals = self._source_radiative_marginals(q, response, order)
+        elif fs in _HADRONIC:
+            provider = self._source_rates.three_pion
+            pion = provider.pion_mass
+            marginals = provider.marginal_nodes(
+                q, channel=_HADRONIC[fs], response=response
+            )
+        else:
+            return np.asarray(self._yield(energies, q, fs, product))
+        continuum, atoms = self._source_pair_continuum(
+            energies, marginals, pion, product, _SOURCE_REST_ORDER
+        )
+        daughter = parameters.electron_mass if product == "positron" else 0.0
+        for flavor, e0, count, sinh_p in atoms:
+            if sinh_p == 0:
+                raise ValueError(
+                    "An exactly resting secondary pion line requires a bin response."
+                )
+            line = count * boost_delta_function(
+                energies, e0, daughter, sinh_p / np.hypot(1, sinh_p)
+            )
+            if flavor is None:
+                continuum += line
+            else:
+                continuum[flavor] += line
+        if fs == "pi pi g" and product == "photon":
+            continuum += _generic_yields.pipi_gamma_prompt(
+                energies,
+                q,
+                form_factor=self._source_rates.pion_form_factor,
+                response=response,
+                pion_mass=pion,
+                order=96,
+            )
+        return continuum
+
+    def total_conv_spectrum_fn(
+        self,
+        e_gam_min: float,
+        e_gam_max: float,
+        e_cm: float,
+        energy_res: Callable,
+        n_pts: int = 1000,
+    ) -> InterpolatedUnivariateSpline:
+        branches = self.annihilation_branching_fractions(e_cm)
+        hadronic = any(branches.get(fs, 0) for fs in (*_HADRONIC, "pi pi g"))
+        if not hadronic:
+            return super().total_conv_spectrum_fn(
+                e_gam_min, e_gam_max, e_cm, energy_res, n_pts
+            )
+        self._complete(e_cm, product="photon")
+
+        def continuum(energies: np.ndarray) -> np.ndarray:
+            return sum(
+                branch
+                * self._source_observation_component(energies, e_cm, fs, "photon")
+                for fs, branch in branches.items()
+                if branch
+            )
+
+        return parameters.convolved_spectrum_fn(
+            e_gam_min,
+            e_gam_max,
+            energy_res,
+            continuum,
+            self.gamma_ray_lines(e_cm),
+            n_pts,
+        )
+
+    def _f_eff_helper(self, fs: str, x_kd: float = 1e-4, mode: str = "quad") -> float:
+        q = 2 * self.mx * (1 + 0.5 * vx_cmb(self.mx, x_kd) ** 2)
+        branches = self.annihilation_branching_fractions(q)
+        hadronic = any(
+            branches.get(channel, 0)
+            for channel in (*_HADRONIC, "pi pi g", "omega g", "phi g")
+        )
+        if branches["a a"]:
+            decay = self._pair_decays(q)
+            hadronic |= any(
+                decay.get(channel, 0)
+                for channel in (*_HADRONIC, "pi pi g", "omega g", "phi g")
+            )
+        if not hadronic:
+            return super()._f_eff_helper(fs, x_kd, mode)
+        return self._source_prepared_deposition(fs, q)
+
+    def _source_prepared_deposition(
+        self, fs: str, q: float, *, order: int = _SOURCE_DEPOSITION_ORDER
+    ) -> float:
+        """Fold an observation-local hadronic grid with inherited CMB conventions.
+
+        Pair box edges are explicit integration breaks; primary production
+        lines are separate. Electron efficiencies use kinetic energy while
+        deposited energy weights use total energy and count both charges.
+        """
+        photon = fs == "g g"
+        lower = float(f_eff_g.x[0]) if photon else parameters.electron_mass
+        table = f_eff_g if photon else f_eff_ep
+        product = "photon" if photon else "positron"
+        branches = self.annihilation_branching_fractions(q)
+        breaks = []
+        if branches["a a"]:
+            lo, hi, count = self._pair_box(q, product)
+            if count:
+                breaks.extend([lo, hi])
+        if branches.get("pi pi g", 0):
+            pion = self._source_rates.radiative_vertices.pion_mass
+            breaks.append((q - 2 * pion) * (q + 2 * pion) / (2 * q))
+        grid = np.geomspace(lower, q / 2, order)
+        edges = np.asarray([x for x in breaks if lower < x < q / 2])
+        grid = np.unique(
+            np.concatenate(
+                (grid, edges, np.nextafter(edges, 0.0), np.nextafter(edges, np.inf))
+            )
+        )
+        grid = grid[(grid >= lower) & (grid <= q / 2)]
+        density = np.zeros_like(grid)
+        for channel, branch in branches.items():
+            if branch:
+                density += branch * self._source_observation_component(
+                    grid,
+                    q,
+                    channel,
+                    product,
+                    order=128 if order <= _SOURCE_DEPOSITION_ORDER else 256,
+                )
+        if not photon:
+            density *= 2
+
+        spline = InterpolatedUnivariateSpline(grid, density, k=1, ext=1)
+
+        def efficiency(e: float) -> float:
+            return float(
+                table(e)
+                if photon
+                else table(max(e - parameters.electron_mass, float(table.x[0])))
+            )
+
+        knots = table.x if photon else table.x + parameters.electron_mass
+        points = sorted(set([*edges, *[x for x in knots if lower < x < q / 2]]))
+        deposited = quad(
+            lambda e: e * spline(e) * efficiency(e),
+            lower,
+            q / 2,
+            points=points,
+            limit=len(points) + 100,
+            epsabs=0,
+            epsrel=1e-3,
+        )[0]
+        lines = self.gamma_ray_lines(q) if photon else self.positron_lines(q)
+        for channel, line in lines.items():
+            energy = line["energy"]
+            if energy >= lower:
+                deposited += (
+                    energy
+                    * line["bf"]
+                    * efficiency(energy)
+                    * (2 if channel == fs else 1)
+                )
+        return deposited / (2 * self.mx)
+
+    def gamma_ray_lines(
+        self,
+        e_cm: float,
+        *,
+        final_state: str | None = None,
+    ) -> dict[str, dict[str, float]]:
+        """Return weighted primary lines, or one exclusive event's line dictionary.
+
+        e_cm is in MeV. The default requires complete annihilation rates.
+        An explicit final_state selects an exclusive supported event, with
+        bf=1; the standard g-g label carries two photons and V-g one. Primary
+        photons are excluded from dnde_photon continua in both conventions.
+        """
+        if final_state is None:
+            return super().gamma_ray_lines(e_cm)
+        if self._rate(final_state, e_cm) == 0:
+            return {}
+        if final_state == "g g":
+            energy = e_cm / 2
+        elif final_state in ("omega g", "phi g"):
+            channel = {"omega g": "omega gamma", "phi g": "phi gamma"}[final_state]
+            energy = _generic_yields.vector_gamma_line(e_cm, channel=channel)
+        else:
+            return {}
+        return {final_state: {"energy": energy, "bf": 1.0}}
+
+    def positron_lines(
+        self,
+        e_cm: float,
+        *,
+        final_state: str | None = None,
+    ) -> dict[str, dict[str, float]]:
+        """Return primary e+ lines in MeV, with one positron per e-e event.
+
+        The default gives complete branching weights; an explicit exclusive
+        final_state uses bf=1. No charge-summed factor belongs in this API.
+        """
+        if final_state is None:
+            return super().positron_lines(e_cm)
+        if self._rate(final_state, e_cm) == 0 or final_state != "e e":
+            return {}
+        return {final_state: {"energy": e_cm / 2, "bf": 1.0}}
+
+    def _gamma_ray_line_energies(self, e_cm: RealOrRealArray) -> dict[str, float]:
+        self._complete(e_cm, product="photon")
+        lines = {"g g": e_cm / 2}
+        for fs, channel in (("omega g", "omega gamma"), ("phi g", "phi gamma")):
+            if fs in self.list_annihilation_final_states() and self._rate(fs, e_cm) > 0:
+                lines[fs] = _generic_yields.vector_gamma_line(e_cm, channel=channel)
+        return lines
 
     def _spectrum_funcs(self) -> dict[str, Callable]:
         return {
