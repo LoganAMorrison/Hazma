@@ -40,7 +40,7 @@ for why `_template.md` files stay in place after scaffolding.
 
 | Slug | Deliverable | Phased | Started | Status |
 | --- | --- | --- | --- | --- |
-| — | — | — | — | — |
+| [`pseudo-scalar-mediator`](pseudo-scalar-mediator/PLAN.md) | Dirac dark matter with a spin-zero pseudoscalar mediator | No | 2026-12-06 | In progress |
 
 ## Completed Projects
 
