@@ -210,3 +210,52 @@ def test_underflowing_couplings_at_zero_width_pole_remain_defined() -> None:
     with np.errstate(invalid="raise"):
         assert np.isinf(annihilation_rate(250, 55, 250, 1e-200, 1e-200, 0, 0))
         assert cross_section(250, 125, 250, 1e-200, 0, 0, 0) == 0
+
+
+@pytest.mark.parametrize(
+    ("coupling", "mass", "pinned_width"),
+    [
+        (0.008, electron_mass, 0.000636614452853968370933931871053),
+        (-0.025, muon_mass, 0.00332201242079668472851021363106),
+    ],
+)
+def test_on_pole_cross_section_from_independent_width_branching_relation(
+    coupling: float,
+    mass: float,
+    pinned_width: float,
+) -> None:
+    # A spin-zero resonance has (2J+1)/[(2s_chi+1)^2] = 1/4.
+    # The Breit-Wigner flux relation on shell is pi/k_chi^2 B_chi B_l,
+    # or 4 pi B_chi B_l / (s beta_chi^2), independently of sigma*v.
+    # Widths are independent 60-digit pins, not production width evaluations.
+    invisible = 0.357301961076825874198582846146
+    total = 0.361260587950476527298026991648
+    momentum_squared = 250.0**2 / 4 - 55.0**2
+    expected = np.pi / momentum_squared * invisible * pinned_width / total**2
+    actual = cross_section(250, 55, 250, 0.2, coupling, mass, total)
+    # Decimal-to-float conversion and the independent phase-space algebra
+    # contribute only float64 roundoff at this point away from thresholds.
+    assert actual == pytest.approx(expected, rel=3e-15)
+
+
+@pytest.mark.parametrize("dm_mass", [55.0, 125.0])
+def test_open_cross_section_at_zero_width_pole(dm_mass: float) -> None:
+    # Includes coincidence of incoming threshold and mediator pole.
+    with np.errstate(invalid="raise"):
+        assert np.isposinf(
+            cross_section(250, dm_mass, 250, 0.2, 0.008, electron_mass, 0)
+        )
+
+
+@pytest.mark.parametrize("scalar", [False, True])
+def test_float32_cross_section_matches_validated_float64_inputs(scalar: bool) -> None:
+    energies = np.array([110.001, 120.3, 250.1], dtype=np.float32)
+    cme = energies[0] if scalar else energies
+    mass = np.float32(55.0001)
+    actual = cross_section(cme, mass, 250, 0.2, 0.008, electron_mass, 0.36)
+    expected = cross_section(
+        np.asarray(cme, dtype=float), float(mass), 250, 0.2, 0.008, electron_mass, 0.36
+    )
+    # Validation promises the same float64 arithmetic for identical input
+    # values; retaining float32 in the flux beta violates that contract.
+    np.testing.assert_array_equal(actual, expected)

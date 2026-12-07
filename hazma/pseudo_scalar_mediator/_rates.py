@@ -186,7 +186,9 @@ def cross_section(  # noqa: PLR0913, PLR0917 - one physical parameter point
             cme, dm_mass, mediator_mass, g_chi, g_lepton, lepton_mass, mediator_width
         )
     )
-    energy, mass, rate = np.broadcast_arrays(cme, dm_mass, rate)
+    energy, mass, rate = np.broadcast_arrays(
+        np.asarray(cme, dtype=float), np.asarray(dm_mass, dtype=float), rate
+    )
     beta = _beta(energy, mass)
     sigma = np.zeros_like(rate)
     with np.errstate(divide="ignore"):
