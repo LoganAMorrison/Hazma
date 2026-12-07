@@ -17,17 +17,17 @@ The [plan](../PLAN.md) defines scope, exit criteria, and numerical policy.
 | 9 | Differential hadronic and radiative channels | 3, 8 | Complete | [Task 9](task-9-hadronic-radiative-providers.md) |
 | 10 | Public source model and rates | 6–9 | Complete | [Task 10](task-10-source-model-rates.md) |
 | 11 | Stable yields and observations | 5, 9, 10 | Complete | [Task 11](task-11-stable-yields.md) |
-| 12 | Benchmarks and closeout | 10, 11 | Not started | — |
+| 12 | Benchmarks and closeout | 10, 11 | Complete | [Task 12](task-12-benchmarks-and-closeout.md) |
 
 ## Numerical impact so far
 
-Tasks 1 through 11 match 164 legacy public-output samples bit for bit.
+Tasks 1 through 12 match 164 legacy public-output samples bit for bit.
 Task 3 reproduces the coherent response below the three-pion opening.
 Its shared decay fix changes axial photon yields at the opening, as
 measured in the [changelog](../../../CHANGELOG.md).
 
 ## Handoff
 
-Task 12 packages the benchmarks and closes the project. Verify
-the public support documentation, changelog and 2.5.0 production
-artifacts on the complete model.
+The project closed for Hazma 2.5.0. Read the
+[retrospective](../learnings/project-retrospective.md) for the
+production and observation conventions, support limits and follow-ups.

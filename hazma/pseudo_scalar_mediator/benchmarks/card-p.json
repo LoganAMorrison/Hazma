@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "P",
+  "units": {
+    "masses": "MeV",
+    "e_cm": "MeV",
+    "couplings": "dimensionless",
+    "widths": "MeV",
+    "rates": "MeV^-2",
+    "spectra": "MeV^-1"
+  },
+  "model": {
+    "mx": 147,
+    "ma": 112,
+    "g_chi": 0.31,
+    "g_e": 0.001,
+    "photon_contact": 30,
+    "scale": 1000
+  },
+  "constants": {
+    "alpha_em": 0.0072971395213076475,
+    "electron_mass": 0.5109989461,
+    "muon_mass": 105.6583745,
+    "neutral_pion_mass": 134.9768,
+    "fpi": 92.2138
+  },
+  "e_cm_mev": 310,
+  "scope": "Isolated physical two-decay cascade at 310 MeV; independent on-shell decays with total physical width including invisible channels.",
+  "value_provenance": "Independent analytic two-body/triangle or adaptive phase-space/generalized-eigenmode calculation in reproduce.py; explicit Hazma constants, no production model import.",
+  "references": [
+    "https://arxiv.org/abs/1708.00443",
+    "https://arxiv.org/abs/2012.12272"
+  ],
+  "independent_references": {
+    "widths_mev": {
+      "e e": 4.45615287357484e-06,
+      "mu mu": 0.0,
+      "x x": 0.0,
+      "g g": 8.487173885253752e-06,
+      "total": 1.2943326758828592e-05
+    },
+    "photon_box_edges_mev": [
+      23.92528581504143,
+      131.07471418495857
+    ],
+    "primary_photon_count": 2.622872478890231,
+    "positron_count": 0.6885637605548844
+  },
+  "independent_spin_sum_rate_mev_minus2": 7.110914863446584e-11,
+  "production_reference": "Direct Dirac t/u spin sum with identical-final-state factor 1/2, independently pinned at e_cm=310 MeV; reproduce.py covers decay references only."
+}

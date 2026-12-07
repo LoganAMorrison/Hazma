@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "C",
+  "units": {
+    "masses": "MeV",
+    "e_cm": "MeV",
+    "couplings": "dimensionless",
+    "widths": "MeV",
+    "rates": "MeV^-2",
+    "spectra": "MeV^-1"
+  },
+  "model": {
+    "mx": 40,
+    "ma": 320,
+    "g_chi": 0.07,
+    "isovector": 1,
+    "photon_contact": -3,
+    "scale": 1000000.0
+  },
+  "constants": {
+    "alpha_em": 0.0072971395213076475,
+    "electron_mass": 0.5109989461,
+    "muon_mass": 105.6583745,
+    "neutral_pion_mass": 134.9768,
+    "fpi": 92.2138
+  },
+  "e_cm_mev": 180,
+  "scope": "Exclusive coherent interference and quadratic modes. Complete totals are supported at 180 MeV, but rejected above the light physical-mode pair threshold; 320 MeV is exclusive only.",
+  "value_provenance": "Independent analytic two-body/triangle or adaptive phase-space/generalized-eigenmode calculation in reproduce.py; explicit Hazma constants, no production model import.",
+  "references": [
+    "https://arxiv.org/abs/1708.00443",
+    "https://arxiv.org/abs/2012.12272"
+  ],
+  "independent_references": {
+    "quadratic_mode_masses_mev": [
+      134.97679987579934,
+      320.00000029445215
+    ],
+    "photon_zero_mev": 233.78667544306282
+  }
+}

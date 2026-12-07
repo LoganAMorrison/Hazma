@@ -1,5 +1,5 @@
 ---
-status: In Progress
+status: Complete
 phased: false
 version_bump: minor
 deliverable: Dirac dark matter with a spin-zero pseudoscalar mediator
