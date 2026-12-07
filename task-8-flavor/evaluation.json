@@ -1,0 +1,158 @@
+{
+  "evaluated_utc": "2026-12-07T05:19:42.604167+00:00",
+  "git_revision": "d29f360e8647b83a6067ec0c3ed969c4d727cc16",
+  "dirty": false,
+  "provisional": false,
+  "overlay_used": false,
+  "outside_checkout_modules": [],
+  "module_sha256": {
+    "_coherent_flavor": "043d4b193a7a96b1e51d2b423a0caabfeda18c67ed25ec0e8b69c32475aa0bf4",
+    "_source": "ceb877a1c84cfc6d9c0a39ddba0e5825adad1e9be45e72f392d9e47c9a522ce0",
+    "_matching": "48cdf2c9e6e800eedd84dc92a0730194514502503d5e84059b4294227bb0a068",
+    "_mixed_cp": "8c3ff078fb5376e51021c15e3abaa380aa8f14752813e2652531b40b8ffc0c0b"
+  },
+  "script_sha256": "448559c9e39f3afb8564ce24ae682770215cdd7ab0d1a3ce5dc722cb57efa8d5",
+  "command": "\"$REPO/.venv/bin/python\" flavor_figure.py --repo \"$REPO\" --output \"$OUTPUT\"",
+  "public_source_card": {
+    "normalization": "dirac-alp-1:gf,cf/(2Lambda),alpha_s*cg/(8piLambda),alpha*cgamma/(8piLambda)",
+    "parameters": {
+      "c_f": {
+        "b": 0.0,
+        "c": 0.0,
+        "d": -0.2,
+        "e": 0.0,
+        "mu": 0.0,
+        "s": 0.4,
+        "t": 0.0,
+        "tau": 0.0,
+        "u": 0.7
+      },
+      "c_g": 0.6,
+      "c_gamma": -1.3,
+      "dm_mass_mev": 40.0,
+      "g_f": {
+        "b": 0.0,
+        "c": 0.0,
+        "d": -1e-06,
+        "e": 0.0,
+        "mu": 0.0,
+        "s": 3e-06,
+        "t": 0.0,
+        "tau": 0.0,
+        "u": 2e-06
+      },
+      "g_p": 0.07,
+      "g_s": 0.0,
+      "mediator_mass_mev": 700.0,
+      "qa": "minv",
+      "representative": "no-mass-mixing",
+      "scale_mev": 1000000.0,
+      "theory": "chpt",
+      "width_override_mev": null
+    },
+    "schema": "hazma.pseudoscalar-source",
+    "schema_version": 1,
+    "units": {
+      "couplings": "1",
+      "masses": "MeV",
+      "scale": "MeV",
+      "width_override": "MeV"
+    }
+  },
+  "action_parameters": {
+    "anomaly_mass": 800.0,
+    "decay_constant": 92.2,
+    "condensate": 3036.4560897066663,
+    "alpha": 0.007297352573756914
+  },
+  "evaluated_light_matter_masses_MeV": [
+    2.16,
+    4.67,
+    95.0
+  ],
+  "source_is_synthetic": true,
+  "singlet_axial_invariant_MeV_minus1": 7.5e-07,
+  "singlet_response_at_500_MeV": [
+    4.0429155996636755e-11,
+    8.683921039758373e-15
+  ],
+  "reference_method": "60-digit mpmath LU solve of independently assembled original-basis 4x4 kinetic, mass and common-cut matrices; no production matching or action helpers",
+  "narrow_estimates": [
+    {
+      "mass_MeV": 143.3553844532596,
+      "photon_width_MeV": 9.986121442241136e-06,
+      "dark_width_MeV": 3.816974018778742e-13,
+      "resolved_width_MeV": 9.986121823938538e-06
+    },
+    {
+      "mass_MeV": 521.540786242313,
+      "photon_width_MeV": 0.0006199501364498937,
+      "dark_width_MeV": 1.0883859758507792e-10,
+      "resolved_width_MeV": 0.0006199502452884912
+    },
+    {
+      "mass_MeV": 699.9999987054791,
+      "photon_width_MeV": 2.469086874398745e-12,
+      "dark_width_MeV": 0.13558116486335622,
+      "resolved_width_MeV": 0.1355811648658253
+    },
+    {
+      "mass_MeV": 982.7762175008303,
+      "photon_width_MeV": 0.004620027941380667,
+      "dark_width_MeV": 1.8723610080514587e-09,
+      "resolved_width_MeV": 0.004620029813741675
+    }
+  ],
+  "width_definition": "Real generalized modes v.T Z v=1; Gamma_res=sum v.dagger B_F(m^2)v/m; leading resolved-cut narrow estimates, not exact poles or full physical eta widths",
+  "raw_qa": {
+    "qa": [
+      0.3333333333333333,
+      0.3333333333333333,
+      0.3333333333333333
+    ],
+    "canonical_representation": false,
+    "representative": "no-mass-mixing"
+  },
+  "sampling": "Overview includes 301-point +/-5 resolved-width windows about all four real modes; three selected modes are resolved separately",
+  "windows": [
+    {
+      "window": "Synthetic U(3) photon response",
+      "points": 2585,
+      "max_abs_implementation_minus_reference_over_incoherent": 1.978268758361009e-09,
+      "max_abs_raw_minus_canonical_over_incoherent": 0.0,
+      "max_relative_implementation_minus_reference": 1.8423885750351587e-09,
+      "max_relative_raw_minus_canonical": 0.0
+    },
+    {
+      "window": "Mediator-like mode",
+      "points": 301,
+      "max_abs_implementation_minus_reference_over_incoherent": 1.161259908662777e-13,
+      "max_abs_raw_minus_canonical_over_incoherent": 0.0,
+      "max_relative_implementation_minus_reference": 5.984102102729594e-13,
+      "max_relative_raw_minus_canonical": 0.0
+    },
+    {
+      "window": "LO octet-like mode",
+      "points": 301,
+      "max_abs_implementation_minus_reference_over_incoherent": 5.645996306162355e-10,
+      "max_abs_raw_minus_canonical_over_incoherent": 0.0,
+      "max_relative_implementation_minus_reference": 3.0004820850138003e-10,
+      "max_relative_raw_minus_canonical": 0.0
+    },
+    {
+      "window": "LO singlet-like mode",
+      "points": 301,
+      "max_abs_implementation_minus_reference_over_incoherent": 2.4035857879595136e-11,
+      "max_abs_raw_minus_canonical_over_incoherent": 0.0,
+      "max_relative_implementation_minus_reference": 3.529776471111745e-11,
+      "max_relative_raw_minus_canonical": 0.0
+    }
+  ],
+  "scope": "Synthetic LO U(3), 80<=q<=1000 MeV; photon and dark-pair cuts only for this card. No physical hadronic total, fitted meson masses or inclusive line shape.",
+  "versions": {
+    "python": "3.13.7",
+    "numpy": "2.5.5",
+    "matplotlib": "3.11.2",
+    "mpmath": "1.4.1"
+  }
+}
