@@ -66,7 +66,8 @@ def test_independent_70_digit_pins(system: CoherentFlavorSystem) -> None:
         ]
     )
     # Independent mpmath flavor-potential Hessian and canonical rank-one
-    # inverse. The wider pole budget covers subtraction across narrow widths.
+    # inverse. Both amplitudes and rates use the 2e-10 binary64 budget;
+    # the separate narrow-pole-window tests allow a wider subtraction bound.
     np.testing.assert_allclose(
         system.source.g_p * system.photon_vertex(q), expected, rtol=2e-10, atol=0
     )
@@ -478,6 +479,138 @@ def test_threshold_array_parity_and_singular_conventions(
         isolated.unit_response(200)
     zero = replace(isolated, source=replace(blank, g_p=0))
     np.testing.assert_array_equal(zero.source_response(200), np.zeros(4))
+
+
+@pytest.fixture
+def invisible_source() -> CoherentFlavorSystem:
+    return CoherentFlavorSystem(
+        source=PseudoScalarSource(
+            dm_mass_mev=100, mediator_mass_mev=200, g_p=0.1, scale_mev=1e6
+        ),
+        anomaly_mass=800,
+    )
+
+
+@pytest.mark.parametrize(
+    "cut", [np.zeros((4, 4)), np.diag([0, 1, 0, 0])], ids=("zero", "meson-only")
+)
+def test_scalar_decoupled_photon_observable_with_additional_cut(
+    invisible_source: CoherentFlavorSystem, cut: np.ndarray
+) -> None:
+    extra = {"test spectator": cut}
+    for q in (200.0, 210.0):
+        vertex = invisible_source.photon_vertex(q, additional_cuts=extra)
+        rate = invisible_source.photon_rate(q, additional_cuts=extra)
+        assert isinstance(vertex, complex)
+        assert isinstance(rate, float)
+        assert vertex == rate == 0
+    # Observable decoupling does not regularize the raw nonzero unit source.
+    with pytest.raises(ValueError, match="singular"):
+        invisible_source.unit_response(200, additional_cuts=extra)
+
+
+@pytest.mark.parametrize(
+    "cut", [np.zeros((4, 4)), np.diag([0, 1, 0, 0])], ids=("zero", "meson-only")
+)
+def test_batched_decoupled_photon_observables_with_additional_cut(
+    invisible_source: CoherentFlavorSystem, cut: np.ndarray
+) -> None:
+    q = np.array([[199.0, 200.0], [210.0, 220.0]])
+    extra = {"test spectator": cut}
+    for observable in (invisible_source.photon_vertex, invisible_source.photon_rate):
+        values = observable(q, additional_cuts=extra)
+        assert values.shape == q.shape
+        np.testing.assert_array_equal(values, np.zeros(q.shape))
+        np.testing.assert_array_equal(values, observable(q))
+        for energy, value in zip(q.flat, values.flat, strict=True):
+            assert value == observable(energy, additional_cuts=extra)
+
+
+def test_opening_sourced_cut_preserves_per_point_photon_decoupling(
+    invisible_source: CoherentFlavorSystem,
+) -> None:
+    q = np.array([[199.0, 200.0], [205.0, 210.0]])
+    outgoing = np.array([2e-4, -3e-3 * (1 + 0.4j), 1e-3, 0])
+    weight = np.maximum((q - 205) * (q + 205), 0)
+    cut = weight[..., None, None] * np.outer(outgoing.conj(), outgoing)
+    extra = {"test opening source": cut}
+    vertex = invisible_source.photon_vertex(q, additional_cuts=extra)
+    rate = invisible_source.photon_rate(q, additional_cuts=extra)
+    assert vertex.shape == rate.shape == q.shape
+    np.testing.assert_array_equal(vertex.flat[:3], np.zeros(3))
+    np.testing.assert_array_equal(rate.flat[:3], np.zeros(3))
+    assert rate[-1, -1] > 0
+    assert cut[-1, -1, 1, 0] != 0
+    for index in np.ndindex(q.shape):
+        energy, matrix = float(q[index]), cut[index]
+        scalar_extra = {"test opening source": matrix}
+        assert vertex[index] == invisible_source.photon_vertex(
+            energy, additional_cuts=scalar_extra
+        )
+        assert rate[index] == invisible_source.photon_rate(
+            energy, additional_cuts=scalar_extra
+        )
+        if weight[index] == 0:
+            continue
+        # Independent selected-basis dense inverse, retaining the complex
+        # sourced cut and the actual photon vertex. No neutral inverse is
+        # included in the supplied positive Gram matrix itself.
+        kernel = invisible_source.inverse_propagator(
+            energy, additional_cuts=scalar_extra
+        )
+        unit = np.linalg.solve(kernel, [1, 0, 0, 0])
+        expected = invisible_source.photon_couplings(energy) @ unit
+        np.testing.assert_allclose(vertex[index], expected, rtol=3e-12, atol=0)
+        expected_rate = (
+            invisible_source.source.g_p**2
+            * energy**4
+            * abs(expected) ** 2
+            / (64 * np.pi)
+        )
+        assert rate[index] == pytest.approx(expected_rate, rel=3e-12, abs=0)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"invalid spectator": np.diag([0, -1, 0, 0])},
+        {"gamma gamma": np.zeros((4, 4))},
+    ],
+)
+def test_decoupled_photon_observable_still_validates_additional_cut(
+    invisible_source: CoherentFlavorSystem, extra: dict[str, np.ndarray]
+) -> None:
+    for observable in (invisible_source.photon_vertex, invisible_source.photon_rate):
+        with pytest.raises(ValueError):
+            observable(200, additional_cuts=extra)
+
+
+def test_null_cut_preserves_coupled_signed_photon_cancellation(
+    system: CoherentFlavorSystem,
+) -> None:
+    source = replace(system.source, c_f={"u": 1, "d": -1}, g_f={}, c_g=0, c_gamma=0)
+    coupled = replace(system, source=source)
+    energy = 250.0
+    real_kernel = energy**2 * coupled.kinetic_matrix - coupled.mass_matrix
+    real_unit = np.linalg.solve(real_kernel, [1, 0, 0, 0])
+    # Cancel the signed tree numerator by a real contact. The common
+    # photon cut cancels from that numerator, and the dark diagonal is
+    # removed by its sourced-row replacement as well.
+    slope = coupled.alpha / (2 * np.pi * source.scale_mev) * real_unit[0]
+    contact = -(coupled.photon_couplings(energy) @ real_unit).real / slope
+    coupled = replace(coupled, source=replace(source, c_gamma=contact))
+    q = energy * np.array([1 - 1e-4, 1, 1 + 1e-4])
+    extra = {"test null cut": np.zeros((4, 4))}
+    np.testing.assert_array_equal(
+        coupled.photon_vertex(q, additional_cuts=extra), coupled.photon_vertex(q)
+    )
+    np.testing.assert_array_equal(
+        coupled.photon_rate(q, additional_cuts=extra), coupled.photon_rate(q)
+    )
+    unit = coupled.unit_response(energy)
+    incoherent = np.sum(abs(coupled.photon_couplings(energy) * unit))
+    assert abs(coupled.photon_vertex(energy)) < 1e-12 * incoherent
+    assert np.all(coupled.photon_rate(q[[0, 2]]) > 0)
 
 
 def test_action_input_guards(system: CoherentFlavorSystem) -> None:

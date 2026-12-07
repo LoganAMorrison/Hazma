@@ -146,6 +146,13 @@ at threshold. Incoming rates vanish below `2mchi` before inversion.
 The raw nonzero unit source raises at an undamped singular inverse;
 no arbitrary width regulator is supplied. A zero pseudoscalar source
 or completely decoupled photon channel returns zero as documented.
+Photon decoupling is checked separately at each energy, after cut
+validation, using the canonical conditions `h_a=0` and `K[1:,0]=0`.
+Where the inverse exists, `K*e_a=K_aa*e_a` gives
+`h^T*K^-1*e_a=h_a/K_aa=0`. The observable retains its zero convention at
+the decoupled undamped pole; the raw `unit_response` remains singular.
+A null or meson-only additional cut does not activate a photon response,
+while a genuinely sourced off-diagonal cut is retained in the calculation.
 
 ## Cut extension and mode limits
 
@@ -201,9 +208,9 @@ MeV^-3 and `sigma v=3.024274745691347232e-21` MeV^-2.
 Tests also pin all four generalized mode masses and photon widths,
 and rates across independently located complex-pole windows. The
 stored decimal inputs and values are in `test_coherent_flavor.py`.
-Ordinary pins allow 2e-10 relative arithmetic error; the narrowest
-pole windows allow 5e-8 for binary64 squared-mass subtraction. These
-are numerical tolerances, not hadronic uncertainty estimates.
+Ordinary amplitude and rate pins allow 2e-10 relative arithmetic error.
+Width pins allow 3e-10. The narrowest pole windows allow 5e-8 for
+binary64 squared-mass subtraction. The bounds describe arithmetic error.
 Additional checks cover Q_a and both representatives, induced R,
 complex Hermitian cuts, the optical identity, mixed dark threshold
 powers, the one-float-above-threshold opening, scalar/array parity,

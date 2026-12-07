@@ -413,18 +413,21 @@ class CoherentFlavorSystem:
         """
         energy = self._energies(q)
         kernel, photon = self._canonical_kernel(energy, additional_cuts)
-        if (
-            not additional_cuts
-            and not np.any(self._canonical_mass[0, 1:])
-            and np.all(photon[..., 0] == 0)
-        ):
-            return _result(np.zeros(energy.shape, dtype=complex))
-        numerator = kernel - 1j * _gram(photon, energy**4 / (64 * np.pi))
-        numerator[..., 0, :] = photon
-        denominator = np.linalg.det(kernel)
+        decoupled = (photon[..., 0] == 0) & np.all(kernel[..., 1:, 0] == 0, axis=-1)
+        result = np.zeros(energy.shape, dtype=complex)
+        active = ~decoupled
+        # K e_a=K_aa e_a and h_a=0 imply a zero observable, including
+        # its decoupled zero-width pole. Raw unit_response stays singular.
+        selected_kernel, selected_photon = kernel[active], photon[active]
+        numerator = selected_kernel - 1j * _gram(
+            selected_photon, energy[active] ** 4 / (64 * np.pi)
+        )
+        numerator[..., 0, :] = selected_photon
+        denominator = np.linalg.det(selected_kernel)
         if np.any(denominator == 0):
             raise ValueError("The photon source has a singular zero-width response.")
-        return _result(np.linalg.det(numerator) / denominator)
+        result[active] = np.linalg.det(numerator) / denominator
+        return _result(result)
 
     def photon_rate(
         self, q: ArrayLike, *, additional_cuts: Mapping[str, np.ndarray] | None = None

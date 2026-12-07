@@ -59,10 +59,10 @@ q=500 MeV it pins the signed complex amplitude
 `g_p*h^T*K^-1*e_a = 3.119144727069978188e-15 + 6.624625678367323286e-19 i`
 MeV^-3 and the per-pair photon rate `3.024274745691347232e-21` MeV^-2.
 The tests also pin generalized mode masses, photon widths and rates across
-independently located complex-pole windows. Ordinary pins allow 2e-10
-relative arithmetic error; the narrowest windows allow 5e-8 for binary64
-squared-mass subtraction. These are numerical tolerances, not hadronic
-uncertainty estimates.
+independently located complex-pole windows. The complex amplitudes and
+rates allow 2e-10 relative arithmetic error.
+The width pins allow 3e-10. The narrowest windows allow 5e-8 for binary64
+squared-mass subtraction. The bounds describe arithmetic error.
 
 ## Decisions and Implementation Notes
 
@@ -121,7 +121,7 @@ Its synthetic phi-gamma cut checks the interface, not a physical vertex fit.
 The integrated gate runs the full Hazma tests, all three Rust gates,
 import and Markdown checks. The rebuilt test-probes extension is
 imported from the task checkout. The dedicated coherent-flavor suite
-runs all 52 independent-reference and invariant checks.
+runs all 60 independent-reference and invariant checks.
 
 ## Numerical Impact
 
@@ -137,7 +137,13 @@ be finite, broadcastable Hermitian positive semidefinite bare matrices;
 owned names cannot be overwritten, and distinct names do not authorize
 duplicating one final state. Callers own thresholds and coordinate matching.
 
-Closed cuts vanish at and below threshold; incoming rates vanish below
+At an individual energy a zero direct photon coefficient and an exact
+zero sourced meson column give zero photon response even at an
+undamped dark pole. A valid closed or spectator cut preserves this
+limit. The raw unit inverse still raises there. A switched-on sourced
+cut is checked against a separate dense solve and can induce photons.
+
+Closed cuts vanish at and below threshold. Incoming rates vanish below
 `2m_chi` before inversion. A nonzero unit source at an undamped singular
 inverse raises; no arbitrary regulator is inserted. Documented zero-source
 and decoupled-channel cases return zero. The quadratic action must have
