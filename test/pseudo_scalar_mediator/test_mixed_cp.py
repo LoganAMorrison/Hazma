@@ -1,12 +1,14 @@
 """Mixed-CP spin normalization, coherent exchange and threshold limits."""
 
 from collections.abc import Callable
+from decimal import Decimal, localcontext
 
 import numpy as np
 import pytest
 from mixed_cp_spinor_oracle import decay_spin_sum, pair_rate
 
 from hazma.pseudo_scalar_mediator import _mixed_cp as mixed
+from hazma.pseudo_scalar_mediator import _pair
 from hazma.pseudo_scalar_mediator._rates import partial_width
 
 
@@ -65,6 +67,133 @@ def test_mixed_s_wave_at_rest_and_signed_couplings() -> None:
     assert mixed.pair_annihilation_rate(294, mx, ma, gs, 0) == 0
     assert mixed.pair_annihilation_rate(294, mx, ma, 0, gp) == 0
     assert np.isposinf(mixed.pair_cross_section(294, mx, ma, gs, gp))
+
+
+def _rest_reference(mx: float, ma: float, gs: float, gp: float) -> float:
+    """Evaluate the exact-rest analytic rate with stdlib 100-digit decimals."""
+    with localcontext() as context:
+        context.prec = 100
+        m, a, scalar, pseudo = map(Decimal, (mx, ma, gs, gp))
+        pi = Decimal(
+            "3.141592653589793238462643383279502884197169399375105820974944592307816406286"
+        )
+        ratio = a**2 / m**2
+        return float(
+            scalar**2
+            * pseudo**2
+            * (1 - ratio).sqrt()
+            / (2 * pi * m**2 * (2 - ratio) ** 2)
+        )
+
+
+@pytest.mark.parametrize(
+    ("mx", "gs", "gp"),
+    [
+        (1e-20, 1e-162, 0.4),
+        (1e-20, 1e-160, 0.4),
+        (1e-170, 1e-162, 1e-162),
+        (1e300, 1e162, 0.4),
+        (1e300, 1e162, 1e162),
+    ],
+)
+def test_exact_rest_mixed_rate_avoids_intermediate_underflow_and_overflow(
+    mx: float, gs: float, gp: float
+) -> None:
+    ma = 0.7 * mx
+    expected = _rest_reference(mx, ma, gs, gp)
+    actual = mixed.pair_annihilation_rate(2 * mx, mx, ma, gs, gp)
+    # Decimal reference uses exact binary inputs and no intermediate binary
+    # products. The absolute budget is two subnormal ulps at the smallest
+    # result; normal results are controlled by 2e-15 relative roundoff.
+    np.testing.assert_allclose(
+        actual, expected, rtol=2e-15, atol=2 * np.nextafter(0.0, 1.0)
+    )
+    assert actual > 0
+    assert np.isposinf(mixed.pair_cross_section(2 * mx, mx, ma, gs, gp))
+
+
+def test_exact_rest_broadcasting_zero_couplings_and_open_neighbors() -> None:
+    mx, ma = 1e-20, 0.7e-20
+    scalar = np.array([0, 1e-162, -1e-160])
+    actual = mixed.pair_annihilation_rate(2 * mx, mx, ma, scalar, 0.4)
+    expected = [_rest_reference(mx, ma, gs, 0.4) for gs in scalar]
+    np.testing.assert_allclose(actual, expected, rtol=2e-15, atol=0)
+    for gs, rate in zip(scalar, actual, strict=True):
+        assert rate == mixed.pair_annihilation_rate(2 * mx, mx, ma, gs, 0.4)
+    assert mixed.pair_annihilation_rate(2 * mx, mx, ma, 1e300, 0) == 0
+    energy = np.array([np.nextafter(294.0, 0), 294.0, np.nextafter(294.0, np.inf)])
+    neighbor = mixed.pair_annihilation_rate(energy, 147, 112, 0.3, 0.4)
+    assert neighbor[0] == 0
+    # The first open increment differs from the analytic s wave by O(ulp).
+    np.testing.assert_allclose(
+        neighbor[1:], _rest_reference(147, 112, 0.3, 0.4), rtol=5e-15, atol=0
+    )
+
+
+@pytest.mark.parametrize(
+    ("mass_scale", "coupling_scale"),
+    [(1e-100, 1e-120), (1e-200, 1e-160), (1e300, 1e150)],
+)
+def test_open_pair_dimensional_scaling_from_independent_spinors(
+    mass_scale: float, coupling_scale: float
+) -> None:
+    reference = pair_rate(3, 1, 0.7, 1, 1)
+    assert reference == pytest.approx(0.02090501006803716, rel=5e-15, abs=0)
+    with localcontext() as context:
+        context.prec = 100
+        expected = float(
+            Decimal(float(reference))
+            * Decimal(coupling_scale) ** 4
+            / Decimal(mass_scale) ** 2
+        )
+    actual = mixed.pair_annihilation_rate(
+        3 * mass_scale, mass_scale, 0.7 * mass_scale, coupling_scale, coupling_scale
+    )
+    # Independent external-spinor rate at ordinary kinematics, scaled by
+    # the exact g^4/m^2 dimensional law. Decimal products avoid repeating
+    # binary underflow/overflow; 3e-14 covers scaled-input rounding.
+    assert actual == pytest.approx(expected, rel=3e-14, abs=0)
+
+
+@pytest.mark.parametrize(
+    ("mass_scale", "coupling_scale"),
+    [(1e-100, 1e-120), (1e-200, 1e-160), (1e300, 1e150)],
+)
+def test_scaled_rest_and_first_open_continuity(
+    mass_scale: float, coupling_scale: float
+) -> None:
+    mx, ma = mass_scale, 0.7 * mass_scale
+    gs, gp = 0.3 * coupling_scale, 0.4 * coupling_scale
+    energy = np.array([2 * mx, np.nextafter(2 * mx, np.inf)])
+    expected = _rest_reference(mx, ma, gs, gp)
+    # The distinct exact-rest and open quadrature paths agree at the
+    # nearest opening, up to roundoff and O(ulp) velocity corrections.
+    np.testing.assert_allclose(
+        mixed.pair_annihilation_rate(energy, mx, ma, gs, gp),
+        expected,
+        rtol=3e-14,
+        atol=0,
+    )
+
+
+@pytest.mark.parametrize(("mx", "ma"), [(147.0, 112.0), (80.0, 170.0), (100.0, 100.0)])
+def test_pure_p_overlap_with_independent_closed_form(mx: float, ma: float) -> None:
+    edge = 2 * max(mx, ma)
+    energies = np.array(
+        [np.nextafter(edge, 0), edge, np.nextafter(edge, np.inf), edge * 1.01, edge * 3]
+    )
+    # Separate positive-series closed form: all three threshold orderings
+    # and both flux conventions. The budget covers independent quadrature.
+    for evaluated, closed in [
+        (mixed.pair_annihilation_rate, _pair.annihilation_rate),
+        (mixed.pair_cross_section, _pair.cross_section),
+    ]:
+        np.testing.assert_allclose(
+            evaluated(energies, mx, ma, 0, 0.31),
+            closed(energies, mx, ma, 0.31),
+            rtol=3e-11,
+            atol=0,
+        )
 
 
 @pytest.mark.parametrize("kind", ["scalar", "pseudo"])

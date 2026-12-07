@@ -42,9 +42,18 @@ complement is formed as
 `1-x=[(2ma/q)^4+4 beta_a^2 (2m/q)^2]/(1+beta_a^2)^2`.
 This resolves forward enhancement without losing the fermion mass.
 Kinematics with a float64-unresolved angular endpoint are rejected.
+For open incoming kinematics the couplings are divided by
+`max(abs(g_s),abs(g_p))` before integration. Their common fourth power
+and the inverse energy square are restored with binary mantissas and
+exponents, avoiding intermediate underflow or overflow when the final
+rate is representable.
 
 At incoming rest with `y=ma^2/m^2<1`, the mixed rate is
 `g_s^2 g_p^2 sqrt(1-y)/(2 pi m^2 (2-y)^2)`.
+This limit is evaluated algebraically, combining the exponents of both
+couplings and the mass before any dimensional square. It preserves a
+hierarchical mixed product even when a dimensionless coupling square
+would round to zero. Both pure-coupling rates remain exactly zero at rest.
 Each pure coupling is p wave. Put `f=1-y`, `d=1+f`; the coefficient of
 `v_Moller^2` is
 
@@ -71,12 +80,17 @@ The pins include the first representable open energies in all three
 threshold regimes and `q/m=10^6`. Measured maximum relative residual is
 4.5e-16; the regression budget is 5e-13.
 
-A separate 303-point comparison with the pure-P closed-form kernel,
-covering threshold neighbors through 100 times threshold, agrees within
-1.7e-12. A 1000-point mixed scan from 294.00001 to 10^6 MeV with
-`m=147`, `ma=112`, `(g_s,g_p)=(0.3,0.4)` takes about 56 microseconds per
-point on the development machine. Quadrature is evaluated independently
-at each broadcast point. These are exclusive tree-level rates: no cubic
+A separate 309-energy comparison with the pure-P closed-form kernel
+covers threshold neighbors through 100 times threshold, checking both
+rate and cross section. Four additional high-energy rates make 622
+compared values; the repeated comparison agrees within 2.3e-15 relative
+on the development platform, against a 3e-11 budget. A small permanent
+regression retains all three threshold orderings and both flux conventions.
+Dimensional-scaling tests use independent ordinary external spinors and
+decimal arithmetic to check extreme energy/coupling products, exact-rest
+limits and continuity at the nearest open float. Quadrature is evaluated
+independently at each broadcast point. These are exclusive tree-level rates:
+no cubic
 vertex, off-shell final mediator treatment, or higher multiplicity is
 included. Factorized mediator decay yields require a separate narrow-width
 and channel-completeness check.

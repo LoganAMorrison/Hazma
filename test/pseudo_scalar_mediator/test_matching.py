@@ -1,8 +1,9 @@
 """Anomalous-current identities, finite triangles and chiral invariants."""
 
+import json
 from dataclasses import replace
+from pathlib import Path
 
-import mpmath as mp
 import numpy as np
 import pytest
 
@@ -15,6 +16,8 @@ from hazma.pseudo_scalar_mediator._matching import (
     regular_photon_amplitude,
 )
 from hazma.pseudo_scalar_mediator._source import FLAVORS, PseudoScalarSource
+
+_LOOP_PINS = json.loads(Path(__file__).with_name("matching_loop_pins.json").read_text())
 
 
 @pytest.fixture
@@ -30,31 +33,52 @@ def source() -> PseudoScalarSource:
     )
 
 
-def independent_loop(energy: float, mass: float) -> mp.mpf | mp.mpc:
-    """80-digit analytic triangle; independent of the production branches."""
-    with mp.workdps(80):
-        x = mp.mpf(float(energy)) / (2 * mp.mpf(float(mass)))
-        if x == 0:
-            return mp.mpf(-1)
-        f = mp.asin(x) if x <= 1 else mp.pi / 2 + 1j * mp.acosh(x)
-        return -((f / x) ** 2)
+def _complex_pin(value: list[str]) -> complex:
+    """Round the independent offline high-precision reference to binary64."""
+    return complex(float(value[0]), float(value[1]))
 
 
 @pytest.mark.parametrize("ratio", [0, 1e-10, 0.02, 0.7, 1, 1.000001, 2, 1e8])
 def test_finite_complex_loop(ratio: float) -> None:
     mass = 7.3
     q = 2 * mass * ratio
-    with mp.workdps(80):
-        expected = independent_loop(q, mass)
-        # Float arithmetic in the analytic continuation: 3e-13 covers
-        # its square-root sensitivity near threshold, not a physics error.
-        np.testing.assert_allclose(fermion_loop(q, mass), complex(expected), rtol=3e-13)
-        np.testing.assert_allclose(
-            fermion_loop(q, mass, basis="derivative"),
-            complex(1 + expected),
-            rtol=3e-12,
-            atol=1e-30,
-        )
+    expected = _LOOP_PINS["finite"][str(ratio)]
+    # Offline 100-digit analytic continuation, rounded only when read.
+    # Float arithmetic in the continuation allows 3e-13 near the cut;
+    # derivative subtraction outside the series allows 3e-12.
+    np.testing.assert_allclose(
+        fermion_loop(q, mass), _complex_pin(expected["mass"]), rtol=3e-13
+    )
+    np.testing.assert_allclose(
+        fermion_loop(q, mass, basis="derivative"),
+        _complex_pin(expected["derivative"]),
+        rtol=3e-12,
+        atol=1e-30,
+    )
+
+
+def test_derivative_decoupling_series_and_scalar_array_parity() -> None:
+    pins = _LOOP_PINS["derivative_series"]
+    x = np.array([float(value) for value in pins])
+    expected = np.array([_complex_pin(value) for value in pins.values()])
+    actual = fermion_loop(2 * x, 1, basis="derivative")
+    # Horner roundoff plus the first omitted analytic coefficient is
+    # below 1e-15 relative throughout the supported series interval.
+    np.testing.assert_allclose(actual, expected, rtol=1e-15, atol=0)
+    for ratio, value in zip(x, actual, strict=True):
+        assert value == fermion_loop(2 * ratio, 1, basis="derivative")
+    assert actual[0] == 0
+
+
+def test_derivative_series_boundary_continuity() -> None:
+    pins = _LOOP_PINS["series_boundary"]
+    x = np.array([float(value) for value in pins])
+    expected = np.array([_complex_pin(value) for value in pins.values()])
+    # The first float outside the series uses a difference of unit-sized
+    # terms. A 3e-12 budget bounds cancellation and the branch transition.
+    np.testing.assert_allclose(
+        fermion_loop(2 * x, 1, basis="derivative"), expected, rtol=3e-12, atol=0
+    )
 
 
 def test_loop_threshold_and_broadcast() -> None:
@@ -73,7 +97,7 @@ def test_loop_threshold_and_broadcast() -> None:
 def test_nearest_open_threshold_and_extreme_mass_ratio() -> None:
     mass = 105.6583755
     energy = np.nextafter(2 * mass, np.inf)
-    expected = complex(independent_loop(energy, mass))
+    expected = _complex_pin(_LOOP_PINS["nearest_open"]["mass"])
     # Check the tiny absorptive component separately: a total complex
     # relative error would hide complete loss of this newly opened cut.
     np.testing.assert_allclose(
@@ -192,14 +216,11 @@ def test_complex_photon_amplitude_pins(source: PseudoScalarSource) -> None:
 def test_heavy_exact_form_factor_and_local_limit(source: PseudoScalarSource) -> None:
     card = replace(source, c_f={"c": 0.7}, g_f={"c": 0.003})
     mass = standard_model_masses["c"]
+    assert mass == _LOOP_PINS["charm_mass_mev"]
     for q in (0, 500, 1000, 2 * mass * (1 - 1e-8)):
-        with mp.workdps(80):
-            loop = independent_loop(q, mass)
-            expected = (
-                source.c_g + 0.7 * (1 + loop) + 0.003 * source.scale_mev / mass * loop
-            )
+        expected = float(_LOOP_PINS["charm_coefficient"][str(q)])
         np.testing.assert_allclose(
-            heavy_gluon_coefficient(card, q), float(expected), rtol=2e-12
+            heavy_gluon_coefficient(card, q), expected, rtol=2e-12
         )
     assert (
         heavy_gluon_coefficient(card, 0) == source.c_g - 0.003 * source.scale_mev / mass

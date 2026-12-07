@@ -76,12 +76,13 @@ are integration dependencies, not duplicate changes in this task.
   explicit-spinor and threshold checks.
 - `references/elementary-matching.md` and `references/mixed-cp-rates.md`
   give the derivations. `references/check_mixed_cp_spinors.py` regenerates
-  the high-precision pins.
+  the high-precision spinor pins. `references/check_matching_loops.py`
+  regenerates the independent triangle pins.
 
 ## Verification
 
 - `.venv/bin/python -m pytest -n 0 test/pseudo_scalar_mediator -q`:
-  **532 passed** against the integrated source-card, pair and Dalitz
+  **549 passed** against the integrated source-card, pair and Dalitz
   dependencies.
 - Black, isort and Ruff checks include the standalone spinor script.
 - Combined source-card checks passed: explicit zero width, JSON round trip,
@@ -90,7 +91,7 @@ are integration dependencies, not duplicate changes in this task.
 - Pure-P overlap: 309 energies across incoming, outgoing and coincident
   thresholds, through 100 times threshold, checked both rate and cross
   section. Four further rates cover q/m=10^3 through 10^6. All **622 values**
-  passed; maximum relative difference **2.11e-15**. The comparison budget
+  passed; maximum relative difference **2.22e-15**. The comparison budget
   was 3e-11, consistent with the mixed kernel's 2e-11 quadrature target.
 - Existing independent 80-digit triangle checks and 60-digit external-spinor
   regression pins passed within the combined test suite. Rerunning the
@@ -98,9 +99,22 @@ are integration dependencies, not duplicate changes in this task.
   first-open floats, coincident thresholds and relativistic regime. The
   maximum fractional rate difference was 4.43e-16.
 - Full Hazma preflight includes the repository pytest, all three Rust
-  gates, import smoke, and Markdown checks. The full suite passed 3,976
-  tests with 16 skipped and 127 subtests passed. The editable extension was
+  gates, import smoke, and Markdown checks. The editable extension was
   rebuilt with test-probes and both imports resolved in the worktree.
+
+## Review verification
+
+- The derivative triangle retains its small value across the series
+  boundary. The independent 100-digit reference is evaluated offline,
+  and its rounded values run in ordinary CI. All 549 focused cases run
+  with mpmath imports disabled.
+- Apply the energy scale before final binary64 rounding of the pair
+  rate. Independent references pin the exact mixed s wave and
+  dimensionally rescaled open rates, including a representable
+  `7.975745871774614e-287 MeV^-2` at incoming threshold.
+- The original 13 external-spinor cases and 622 pure-P overlap values
+  were rerun on the revision. The pure-P overlap also has a committed
+  threshold regression.
 
 ## Numerical Impact
 

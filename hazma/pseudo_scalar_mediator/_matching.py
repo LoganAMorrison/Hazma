@@ -71,11 +71,19 @@ def fermion_loop(
     result[~below] = -((inverse * (np.pi / 2 + 1j * rapidity)) ** 2)
     if basis == "derivative":
         result += 1
-        # arcsin(x)^2/x^2 through x^8; omitted terms are below double
-        # precision relative to the leading term in this interval.
-        small = below & (energy * 0.5 < 1e-3 * mass)
+        # arcsin(x)^2/x^2 through x^12. The coefficient of x^(2n-2)
+        # is 4^n/[2 n^2 binomial(2n,n)]; at x<=0.05 the omitted tail
+        # is below 4e-17 relative to the leading derivative term.
+        small = below & (energy * 0.5 <= 0.05 * mass)
         z = (0.5 * (energy[small] / mass[small])) ** 2
-        result[small] = -z * (1 / 3 + z * (8 / 45 + z * (4 / 35 + z * 128 / 1575)))
+        result[small] = -z * (
+            1 / 3
+            + z
+            * (
+                8 / 45
+                + z * (4 / 35 + z * (128 / 1575 + z * (128 / 2079 + z * 1024 / 21021)))
+            )
+        )
     return complex(result) if result.ndim == 0 else result
 
 

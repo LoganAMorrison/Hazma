@@ -191,7 +191,22 @@ def pair_annihilation_rate(
     active = (
         (energy >= 2 * mass) & (energy > 2 * mediator) & ((scalar != 0) | (pseudo != 0))
     )
+    rest = active & (energy == 2 * mass) & (scalar != 0) & (pseudo != 0)
+    beta = _beta(energy[rest], mediator[rest])
+    scalar_mantissa, scalar_exponent = np.frexp(scalar[rest])
+    pseudo_mantissa, pseudo_exponent = np.frexp(pseudo[rest])
+    mass_mantissa, mass_exponent = np.frexp(mass[rest])
+    # Evaluate the exact s wave before any coupling square can underflow.
+    # Combining exponents also avoids overflow in gs*gp and in mass^2.
+    mantissa = (scalar_mantissa * pseudo_mantissa / mass_mantissa) ** 2
+    mantissa *= beta / (2 * np.pi * (1 + beta**2) ** 2)
+    exponent = 2 * (scalar_exponent + pseudo_exponent - mass_exponent)
+    with np.errstate(over="ignore", under="ignore"):
+        rate[rest] = np.ldexp(mantissa, exponent)
+    # Both pure-coupling s waves vanish exactly, without angular quadrature.
+    active &= energy > 2 * mass
     e, m, a = energy[active], mass[active], mediator[active]
+    coupling_scale = np.maximum(np.abs(scalar[active]), np.abs(pseudo[active]))
     initial = _beta(e, m) ** 2
     final_beta = _beta(e, a)
     integrals = np.array(
@@ -203,13 +218,20 @@ def pair_annihilation_rate(
                 a,
                 initial,
                 final_beta,
-                scalar[active],
-                pseudo[active],
+                scalar[active] / coupling_scale,
+                pseudo[active] / coupling_scale,
                 strict=True,
             )
         ]
     )
-    rate[active] = final_beta * integrals / (32 * np.pi * e**2)
+    scale_mantissa, scale_exponent = np.frexp(coupling_scale)
+    energy_mantissa, energy_exponent = np.frexp(e)
+    # Homogeneity supplies scale^4/q^2 outside the normalized quadrature.
+    # Recombine binary exponents only after the bounded mantissa products.
+    mantissa = final_beta * integrals / (32 * np.pi)
+    mantissa *= (scale_mantissa**2 / energy_mantissa) ** 2
+    with np.errstate(over="ignore", under="ignore"):
+        rate[active] = np.ldexp(mantissa, 4 * scale_exponent - 2 * energy_exponent)
     return _result(rate)
 
 

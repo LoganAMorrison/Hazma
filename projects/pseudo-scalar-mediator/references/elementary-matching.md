@@ -50,9 +50,17 @@ Define tau=4m^2/q^2 and
 
 The imaginary part of F_m is negative on the physical q^2+i0 sheet.
 At q=0, F_m=-1 and F_d=0; at q=2m, F_m=-pi^2/4. With
-x=q/(2m), F_d=-x^2/3-8x^4/45-4x^6/35-128x^8/1575+O(x^10).
-Evaluating this series for small x avoids subtracting two unit-sized
-numbers. For each perturbative charged flavor define
+x=q/(2m), the stable expansion is
+
+```text
+F_d=-x²/3-8x⁴/45-4x⁶/35-128x⁸/1575-128x¹⁰/2079-1024x¹²/21021+O(x¹⁴).
+```
+
+The coefficient of x^(2n-2) in arcsin(x)²/x² is
+`4^n/(2*n²*binomial(2n,n))`. Evaluating through x^12 for x<=0.05
+avoids subtracting two unit-sized numbers; its omitted tail is below
+4e-17 relative to the leading derivative term. For each perturbative
+charged flavor define
 
 \[
  T_f(q)=c_f F_d+\frac{\Lambda g_f}{m_f}F_m.
@@ -147,8 +155,17 @@ leptonic source this is the complete one-loop photon coefficient. A pure
 derivative electron source vanishes at q=0; an equal nonderivative source
 does not unless the positive anomaly contact accompanies it.
 
-`test_matching.py` pins finite complex loops against 80-digit analytic
-evaluation, zero/threshold/asymptotic limits, the signed electron contact,
+`test_matching.py` reads frozen 80-digit analytic loop references generated
+at 100-digit working precision. Reproduce the data from the repository root:
+
+```sh
+python projects/pseudo-scalar-mediator/references/check_matching_loops.py \
+  > test/pseudo_scalar_mediator/matching_loop_pins.json
+```
+
+The generator uses mpmath from the development group; pytest reads only
+the stored decimals and requires no optional high-precision dependency.
+Checks cover zero/threshold/asymptotic limits, the signed electron contact,
 heavy decoupling and active-threshold rejection, all-flavor mass-basis
 conversion, Q_a transformations and both representatives. Algebraic checks
 use 2e-16 to 5e-14 relative tolerances for ordinary floating-point rounding;
