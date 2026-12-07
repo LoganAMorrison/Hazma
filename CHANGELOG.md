@@ -15,7 +15,17 @@ user-facing change even when no signature did.
 
 ## [Unreleased]
 
+## [2.5.0] — 2026-12-06
+
 ### Added
+
+- `hazma.pseudo_scalar_mediator` exposes `PseudoScalarMediator` and
+  the immutable `PseudoScalarSource`. The model includes matched
+  scalar/pseudoscalar dark rates, coherent neutral-meson mixing,
+  supported three-pion and radiative channels, and conditional
+  stable yields with detector and CMB folds in their declared domains.
+  Five reproducible source cards and four independent benchmark
+  examples are included.
 
 - Neutral-pion Dalitz spectra with finite electron mass, a measured
   transition form factor, and isotropic boosts.
@@ -33,6 +43,15 @@ user-facing change even when no signature did.
   benchmark with a pure vector dark-matter coupling. The audited
   450, 500, and 600 MeV cases and all
   sampled positron and neutrino yields match bit for bit.
+
+### Known issues
+
+- **Axial charged three-pion rates at the first open float.** On the
+  recorded card, the charged rate and observation channel are absent
+  at 404.9304 MeV, the first representable energy above the common
+  threshold. The next float gives a positive rate for both dark
+  currents. [Threshold follow-up](docs/followups/todo/axial-three-pion-first-open-omission.md)
+  records the reproduction.
 
 ## [2.4.0] — 2026-12-06
 

@@ -61,6 +61,10 @@ cp docs/followups/_template.md docs/followups/todo/<slug>.md
 | [Missing strange-vector phi three-pion amplitude](todo/axial-mediator-phi-three-pion-current.md) | 2026-12-06 | visible-axial-spectra Task 11 | project |
 | [Bound thermal tails before omitting a negligible pair threshold](todo/axial-thermal-negligible-pair-threshold-window.md) | 2026-12-06 | visible-axial-spectra Task 14 review | project |
 | [Complete missing hadronic decay kernels](todo/axial-hadronic-cascade-kernels.md) | 2026-12-06 | visible-axial-spectra PR #142 review | project |
+| [Indicative pseudoscalar eta multimeson channels](todo/pseudoscalar-eta-multimeson-channels.md) | 2026-12-06 | pseudoscalar retrospective §5 | project |
+| [Indicative pseudoscalar kaon multimeson channels](todo/pseudoscalar-kaon-multimeson-channels.md) | 2026-12-06 | pseudoscalar retrospective §5 | project |
+| [Validate pseudoscalar relic density in kinetic equilibrium](todo/pseudoscalar-kinetic-equilibrium-relic.md) | 2026-12-06 | pseudoscalar retrospective §5 | project |
+| [Axial charged-three-pion first-open omission](todo/axial-three-pion-first-open-omission.md) | 2026-12-06 | pseudoscalar Task 3 | commit |
 
 ## Promoted / Done / Pruned
 

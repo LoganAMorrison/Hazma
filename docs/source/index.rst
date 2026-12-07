@@ -12,6 +12,7 @@ Welcome to Hazma's documentation!
    phase_space
    form_factors
    models
+   pseudo_scalar_mediator
    particle_physics
    limits
    utils
