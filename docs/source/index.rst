@@ -8,6 +8,7 @@ Welcome to Hazma's documentation!
    installation
    usage
    spectra
+   neutral_pion_dalitz
    phase_space
    form_factors
    models

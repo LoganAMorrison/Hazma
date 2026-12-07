@@ -687,6 +687,7 @@ Photon Spectra
 .. autofunction:: dnde_photon
 .. autofunction:: dnde_photon_muon
 .. autofunction:: dnde_photon_neutral_pion
+.. autofunction:: dnde_photon_neutral_pion_dalitz
 .. autofunction:: dnde_photon_charged_pion
 .. autofunction:: dnde_photon_charged_kaon
 .. autofunction:: dnde_photon_long_kaon
@@ -703,6 +704,10 @@ Photon Spectra
 
 Positron Spectra
 ~~~~~~~~~~~~~~~~
+
+The neutral-pion Dalitz providers are branch-weighted additive components;
+see :doc:`neutral_pion_dalitz` for their normalization, finite-mass shape,
+and charge-counting convention.
 
 .. list-table ::
     :header-rows: 1
