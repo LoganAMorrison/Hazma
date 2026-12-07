@@ -1,0 +1,38 @@
+{
+  "commit": "056d9cb2d4ca6a982fc830f4d11ac340c1b656d6",
+  "dirty_provisional": false,
+  "provider_sha256": "18d6a0305b5fb96f6199f554aceec4851eaf45a7558436d2471fe95f3c0494ef",
+  "benchmark": {
+    "flavor_MeV_inverse": [
+      0.005422993492407809,
+      -0.0021691973969631237,
+      0.0032537960954446853
+    ],
+    "q_MeV": 900.0,
+    "maximum_vector_energy_MeV": 1100.0,
+    "f_MeV": 92.2,
+    "alpha": 0.007297352573756914,
+    "m_pi_MeV": 139.57039,
+    "m_rho_MeV": 775.26,
+    "m_omega_MeV": 782.66,
+    "m_phi_MeV": 1019.461,
+    "width_rho_MeV": 147.4,
+    "endpoint_MeV": 406.7113471894398
+  },
+  "normalization": {
+    "B_production_MeV2": 52.89039669842916,
+    "B_reference_MeV2": 52.89039680019576,
+    "Gamma_production_MeV": 0.058767107442699064
+  },
+  "errors": {
+    "omega gamma": 1.1779444086812418E-10,
+    "phi gamma": 1.0441070230626792E-10,
+    "pipi_cut_relative": 1.924103543160527E-9,
+    "spectrum_max_absolute_MeV_inverse": 1.3467801743619057E-10
+  },
+  "command": "python radiative_figure.py --repo . --output figures",
+  "references": [
+    "https://arxiv.org/html/2506.15637v2#S5.SS1",
+    "https://arxiv.org/html/2506.15637v2#S5.SS2"
+  ]
+}
