@@ -96,7 +96,14 @@ remain a model-support boundary rather than an inferred zero width.
 
 ## Verification and numerical impact
 
-The integrated provider suites pass 106 focused tests, covering the
+The review regressions cover a zero-width rho at its first accessible
+pole, extreme finite response rescaling, and the first open representable
+dipion invariant at a custom mass. The common-inverse check keeps the
+supplied complex radiative Gram through the selected-to-canonical solve.
+Conjugating the radiative cut in the independent control shifts the
+resolved projection by 6.94e-8 to 4.36e-5 across the selected cards.
+
+The integrated provider suites pass 117 focused tests, covering the
 radiative, flavor-three-pion, and common-cut cases. The repository
 preflight includes full pytest, Rust checks, import tests and Markdown.
 The editable test-probes extension imports from the task worktree.

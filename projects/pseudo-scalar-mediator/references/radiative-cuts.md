@@ -90,9 +90,10 @@ P-wave phase space supplies the remaining three half powers.
 The deterministic integral uses 96 Gauss-Legendre nodes per coordinate
 and a cosine map in t. Endpoint factors are evaluated using
 `span=(q-2m)(q+2m)`, `t=4m²+span*x`, `s-t=span*(1-x)` and
-`beta²=span*x/t`. This avoids losing the entire cut at the nearest open
-threshold. General callbacks can require higher order; convergence must
-be checked for their own momentum dependence.
+`beta²=span*x/t`. The generated invariant is capped at the rounded
+`q²` if its computed value exceeds the endpoint. The factored gap
+and phase-space measure retain the nearest open threshold. Check
+quadrature convergence for the callback's momentum dependence.
 
 ## Concrete bare ChPT/HLS binding
 
@@ -156,6 +157,9 @@ A; `pion_form_factor` returns its full conjugate for the Gram functions.
 The universal-mass soft limit `m_rho²=2g²f²` recovers the independently
 normalized WZW coefficients `-e/(4pi²f³)` for pi0 and
 `-e/(4sqrt(3)pi²f³)` for eta8, fixing contact/exchange signs.
+The zero-width diagnostic is supported for the pion coefficient at
+`q < m_rho`. At equality its bare endpoint can be singular, and
+above equality the pole enters the integration region.
 
 The declared binding ends at 1200 MeV and is phenomenological near and
 above 1 GeV. It has no precision error bound, and omits higher
@@ -164,13 +168,13 @@ vertices of relative e²/g². Large photon-only source cards therefore
 need additional matching; a zero derivative column is not evidence of
 zero physical V-gamma production.
 
-These are exponential-coordinate radiative vertices. The restricted
-three-pion provider uses sigma coordinates. Combining their cuts into a
-generic resummed action requires a consistent transformation and source
-matching. No such matching or general Q_a covariance is established by
-these standalone functions. Other active hadronic cuts, including
-omega pi pi and multi-pion channels, also prevent interpreting this
-exclusive set as a complete total above their thresholds.
+The [flavor three-pion provider](flavor-three-pion.md) uses the same
+exponential action. The integration tests pass the matched neutral
+columns and the common-mass QCD-only pion projection to the aligned
+providers. The separate restricted benchmark uses sigma coordinates.
+The combined neutral HLS engine ends at 1100 MeV. Additional active
+hadronic cuts, including omega pi pi and multimeson channels, limit
+the use of inclusive totals.
 
 ## Conditional events and numerical checks
 
@@ -178,7 +182,10 @@ exclusive set as a complete total above their thresholds.
 probabilities proportional to `|h†y|² dPhi3`, with all interference
 retained. Its photon energies give the primary continuum; its two pion
 energy marginals can be folded with physical pion decays. Each label
-counts one particle. Closed or zero-projection conditional queries raise.
+counts one particle. A common nonzero response scale cancels from the
+conditional probabilities. Normalizing the real and imaginary
+components before projection keeps both extreme finite scales usable.
+Closed channels and zero or invalid normalization raise.
 Open-channel amplitude queries enforce the physical Dalitz region,
 and closed HLS channels return zero columns. The module does not
 implement pion or vector decay spectra, production

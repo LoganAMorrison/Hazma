@@ -131,7 +131,9 @@ def _dalitz_nodes(q: float, mass: float, order: int) -> tuple[np.ndarray, ...]:
     angle = np.pi * (nodes + 1) / 2
     x = ((1 - np.cos(angle)) / 2)[:, None]
     span = (q - 2 * mass) * (q + 2 * mass)
-    t = 4 * mass**2 + span * x
+    # Internally generated t can round above q² at the nearest opening.
+    # Bound that abscissa without replacing the factored soft-photon gap.
+    t = np.minimum(4 * mass**2 + span * x, q**2)
     gap = span * (1 - x)
     beta = np.sqrt(span * x / t)
     z = nodes[None, :]
@@ -197,14 +199,23 @@ def pipi_gamma_events(
     y = _column(response, "response")
     if y.ndim != 1:
         raise ValueError("response must have exactly one component axis.")
+    # Finite complex components need not have a representable modulus.
+    scale = max(np.max(np.abs(y.real)), np.max(np.abs(y.imag)))
+    if scale == 0:
+        raise ValueError("The projected channel has zero probability.")
+    # Conditional weights are unchanged by a common response scale. Real
+    # divisions avoid complex reciprocals at subnormal or extreme scales.
+    y = y.real / scale + 1j * (y.imag / scale)
     t, z, gap, beta, measure = _dalitz_nodes(energy, mass, order)
     h = _column(form_factor(energy, t, z))
     if h.shape[-1] != y.shape[0]:
         raise ValueError("response and form_factor field dimensions must agree.")
-    weights = measure * abs(np.sum(h.conj() * y, axis=-1)) ** 2
-    norm = np.sum(weights)
-    if norm == 0:
-        raise ValueError("The projected channel has zero probability.")
+    with np.errstate(over="ignore", invalid="ignore"):
+        weights = measure * abs(np.sum(h.conj() * y, axis=-1)) ** 2
+        norm = np.sum(weights)
+    if norm <= 0 or not np.isfinite(norm):
+        raise ValueError("The projected channel has no finite nonzero probability.")
+    probabilities = weights / norm
     photon = gap / (2 * energy)
     kinetic_sum = (energy - 2 * mass) - photon
     plus = mass + (kinetic_sum - photon * beta * z) / 2
@@ -214,7 +225,7 @@ def pipi_gamma_events(
         "pi+": plus,
         "pi-": minus,
     }
-    return energies, weights / norm
+    return energies, probabilities
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -311,8 +322,14 @@ class ChiralRadiativeVertices:
         The common coefficient multiplies ``epsilon(e_gamma,k,p+,p-)``.
         Open-channel queries require physical t and z; closed channels
         return a zero column with the same component dimension.
+        A zero rho width is permitted only for q < rho_mass: equality
+        already exposes a bare coefficient pole at t=q².
         """
         energy = self._energy(q)
+        if self.rho_width == 0 and energy >= self.rho_mass:
+            raise ValueError(
+                "Pion production at q >= rho_mass requires a positive rho_width."
+            )
         t, z = np.broadcast_arrays(_nonnegative(t, "t"), _real(z, "z"))
         if np.any(abs(z) > 1):
             raise ValueError("z must lie between -1 and 1.")

@@ -405,6 +405,25 @@ def test_threshold_broadcast_and_zero_conditionals(
     assert card.bare_amplitude([400, 500], [0, 90000], channel=channel).shape == (2, 4)
 
 
+@pytest.mark.parametrize("channel", CHANNELS)
+@pytest.mark.parametrize("value", [complex(1.7e308, 1.7e308), complex(1e-320, 1e-320)])
+def test_conditional_marginals_preserve_extreme_finite_complex_scale(
+    card: FlavorThreePionCuts, channel: str, value: complex
+) -> None:
+    expected = card.marginal_nodes(
+        500, channel=channel, response=np.array([0, 1 + 1j, 0, 0])
+    )
+    with np.errstate(all="raise"):
+        actual = card.marginal_nodes(
+            500, channel=channel, response=np.array([0, value, 0, 0])
+        )
+    for result, reference in zip(actual, expected, strict=True):
+        np.testing.assert_array_equal(result.energies, reference.energies)
+        np.testing.assert_array_equal(result.weights, reference.weights)
+        assert np.all(np.isfinite(result.weights))
+        np.testing.assert_allclose(result.weights.sum(), 1, rtol=5e-14)
+
+
 @pytest.mark.parametrize(
     "kwargs",
     [

@@ -139,7 +139,20 @@ def test_common_exclusive_grams_unit_response_and_optical_identity(
     }
     assert "rho gamma" not in additional
     resolved = system.cut_matrices(q, additional_cuts=additional)
-    total = sum(resolved.values())
+    for name, supplied in additional.items():
+        # Hermitian validation may remove rounding residue, but must not
+        # conjugate or discard the supplied physical strong phase.
+        bound = 64 * np.finfo(float).eps * np.max(abs(supplied))
+        np.testing.assert_allclose(resolved[name], supplied, rtol=0, atol=bound)
+    pion_cut = additional["pi+ pi- gamma"]
+    assert pion_cut[1, 2].imag != 0
+    assert resolved["pi+ pi- gamma"][1, 2].imag == pytest.approx(
+        pion_cut[1, 2].imag, rel=3e-14, abs=0
+    )
+    # Build the independent dense kernel directly from supplied matrices,
+    # rather than from the engine's returned additional-cut matrices.
+    owned = system.cut_matrices(q)
+    total = sum(owned.values()) + sum(additional.values())
     kernel = q**2 * system.kinetic_matrix - system.mass_matrix + 1j * total
     unit_source = np.array([1, 0, 0, 0])
     independent = np.linalg.solve(kernel, unit_source)
@@ -147,6 +160,19 @@ def test_common_exclusive_grams_unit_response_and_optical_identity(
     # Dense selected-basis inversion is independent of the production
     # canonical-metric solve. These points avoid narrow poles and zeros.
     np.testing.assert_allclose(unit, independent, rtol=3e-12, atol=0)
+    wrong = dict(additional)
+    wrong["pi+ pi- gamma"] = pion_cut.conj()
+    wrong_kernel = (
+        q**2 * system.kinetic_matrix
+        - system.mass_matrix
+        + 1j * (sum(owned.values()) + sum(wrong.values()))
+    )
+    wrong_unit = np.linalg.solve(wrong_kernel, unit_source)
+    physical_projection = np.vdot(independent, pion_cut @ independent).real
+    wrong_projection = np.vdot(wrong_unit, pion_cut.conj() @ wrong_unit).real
+    # Flipping the strong phase changes a resolved production rate by
+    # 7e-8 to 4e-5 on these cards, well above the 3e-12 numerical budget.
+    assert abs(wrong_projection / physical_projection - 1) > 1e-9
     np.testing.assert_allclose(
         system.inverse_propagator(q, additional_cuts=additional),
         kernel,

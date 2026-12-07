@@ -204,7 +204,9 @@ Under diagonal `A'=A+r`, `P'=P-2mr`, let
 `delta_i=2f Tr(T_i r)` and `S=[[1,0],[-delta,I]]`. Then the displayed
 bare-pi3 columns obey `b'=S^T b`, including Dm terms, and their cuts obey
 `B'=S^T B S`. Transform the quadratic action, source and response as well;
-the conditional distributions are invariant under `y'=S^-1 y`.
+the conditional distributions are invariant under `y'=S^-1 y`. Their
+probabilities also remove any finite nonzero common response scale
+before squaring.
 This linear check does not establish physical external-state covariance
 for a nonlinear resummation.
 

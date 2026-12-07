@@ -363,6 +363,86 @@ def test_pion_thresholds_and_closed_conditionals(
         assert np.all(pipi_gamma_density(800, t, z, np.ones(2), pion_mass=mass) == 0)
 
 
+def test_nearest_open_internal_invariant_rounding() -> None:
+    mass = float.fromhex("0x1.400956c6f5c72p+0")
+    q = np.nextafter(2 * mass, np.inf)
+
+    def constant(q: float, t: np.ndarray, z: np.ndarray) -> np.ndarray:
+        return np.ones(1)
+
+    # 100-digit analytic opening measure: Delta^5.5*Beta(5/2,4)
+    # /(6144*pi^3*q²*2m). Corrections O(Delta/m²) are below roundoff;
+    # the 3e-14 budget covers binary arithmetic and endpoint quadrature.
+    expected = 2.36805699660551141208872977382257449e-89
+    assert pipi_gamma_cut(q, constant, pion_mass=mass)[0, 0].real == pytest.approx(
+        expected, rel=3e-14, abs=0
+    )
+    vertices = ChiralRadiativeVertices(
+        flavor_columns=((0.001, 0.001, 0),), pion_mass=mass
+    )
+    assert pipi_gamma_cut(q, vertices.pion_form_factor, pion_mass=mass)[0, 0].real > 0
+    energies, probabilities = pipi_gamma_events(
+        q, vertices.pion_form_factor, np.ones(1), pion_mass=mass
+    )
+    assert np.all(np.isfinite(probabilities))
+    assert probabilities.sum() == pytest.approx(1, rel=2e-15)
+    np.testing.assert_allclose(sum(energies.values()), q, rtol=3e-16)
+    for label in ("pi+", "pi-"):
+        assert np.all(energies[label] >= mass)
+
+
+def test_zero_width_rho_requires_pion_channel_below_pole(
+    vertices: ChiralRadiativeVertices,
+) -> None:
+    zero = replace(vertices, rho_width=0)
+    for q in (zero.rho_mass, np.nextafter(zero.rho_mass, np.inf), 1050.0):
+        with pytest.raises(ValueError, match="positive rho_width"):
+            zero.pion_amplitude(q, q**2, 0)
+        for order in (96, 192):
+            with pytest.raises(ValueError, match="positive rho_width"):
+                pipi_gamma_cut(q, zero.pion_form_factor, order=order)
+    below = np.nextafter(zero.rho_mass, 0)
+    assert np.all(np.isfinite(zero.pion_amplitude(below, below**2, 0)))
+    for channel, cut in zero.vector_cuts(1100).items():
+        np.testing.assert_array_equal(cut, vertices.vector_cuts(1100)[channel])
+
+
+@pytest.mark.parametrize(
+    "response", [1e200, 1e-180, complex(1.7e308, 1.7e308), complex(1e-320, 1e-320)]
+)
+def test_conditional_events_ignore_extreme_finite_response_scale(
+    response: complex,
+) -> None:
+    vertices = ChiralRadiativeVertices(flavor_columns=((0.001, 0.001, 0),))
+    expected_energies, expected = pipi_gamma_events(
+        850, vertices.pion_form_factor, np.ones(1)
+    )
+    with np.errstate(all="raise"):
+        energies, actual = pipi_gamma_events(
+            850, vertices.pion_form_factor, np.array([response])
+        )
+    np.testing.assert_allclose(actual, expected, rtol=2e-14, atol=0)
+    assert np.all(np.isfinite(actual))
+    assert actual.sum() == pytest.approx(1, rel=2e-15)
+    for label in energies:
+        np.testing.assert_array_equal(energies[label], expected_energies[label])
+
+
+def test_conditional_projection_requires_finite_nonzero_probability() -> None:
+    for column in (np.array([1e300, 0]), np.array([0, 1])):
+
+        def constant(
+            q: float, t: np.ndarray, z: np.ndarray, h: np.ndarray = column
+        ) -> np.ndarray:
+            return h
+
+        with (
+            np.errstate(all="raise"),
+            pytest.raises(ValueError, match="finite nonzero"),
+        ):
+            pipi_gamma_events(850, constant, np.array([1, 0]))
+
+
 def test_vector_flavor_normalization_and_declared_domain(
     vertices: ChiralRadiativeVertices,
 ) -> None:

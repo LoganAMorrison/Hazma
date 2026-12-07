@@ -245,10 +245,12 @@ class FlavorThreePionCuts:
         vector = np.asarray(response, dtype=complex)
         if vector.shape != (4,) or not np.all(np.isfinite(vector)):
             raise ValueError("response must be a finite complex four-vector.")
-        scale = np.max(np.abs(vector))
+        # Normalize real components separately: complex magnitudes can
+        # overflow, and complex reciprocals can fail at subnormal scales.
+        scale = max(np.max(np.abs(vector.real)), np.max(np.abs(vector.imag)))
         if scale == 0:
             raise ValueError("A zero response has no conditional distribution.")
-        return vector / scale
+        return vector.real / scale + 1j * (vector.imag / scale)
 
     def _density(
         self,
