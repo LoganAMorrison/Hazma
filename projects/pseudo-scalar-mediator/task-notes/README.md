@@ -7,18 +7,19 @@ The [plan](../PLAN.md) defines scope, exit criteria, and numerical policy.
 | # | Task | Depends on | Status | Task note |
 | --- | --- | --- | --- | --- |
 | 1 | Leptonic benchmark | Axial project | Complete | [Task 1](task-1-leptonic-benchmark.md) |
-| 2 | Coherent neutral amplitudes | 1 | Not started | — |
+| 2 | Coherent neutral amplitudes | 1 | Complete | [Task 2](task-2-coherent-neutral-amplitudes.md) |
 | 3 | Hadronic rates and yields | 2 | Not started | — |
 | 4 | Mediator-pair production and decay | 1, 3 | Not started | — |
 | 5 | Model, observation interfaces and closeout | 2, 3, 4 | Not started | — |
 
 ## Numerical impact so far
 
-Task 1 matches 164 legacy public-output samples bit for bit. See the
-[task note](task-1-leptonic-benchmark.md) for the benchmark evidence.
+Tasks 1 and 2 match 164 legacy public-output samples bit for bit. See the
+[Task 1 note](task-1-leptonic-benchmark.md) and the
+[Task 2 note](task-2-coherent-neutral-amplitudes.md) for benchmark evidence.
 
 ## Handoff
 
-Implement the coherent neutral propagator for Task 2. Carry forward the
-per-pair spin normalization from the leptonic benchmark and account for
-each final-state cut once.
+Add the charged and neutral three-pion cuts in Task 3. Use the signed
+amplitudes and shared propagator in
+[ADR-0001](../adrs/ADR-0001-coherent-neutral-source.md).
