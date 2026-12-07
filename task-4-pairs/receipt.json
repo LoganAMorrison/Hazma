@@ -1,13 +1,13 @@
 {
   "schema": "hazma-pair-figure-v1",
-  "generated_utc": "2026-12-07T03:19:33.978456+00:00",
-  "source_head": "97f2d15512846a6a8e547a5fa5ce4f632f27a809",
+  "generated_utc": "2026-12-07T03:34:15.311553+00:00",
+  "source_head": "37fbede033af86f994802f6af9e8dc41db07a0bf",
   "source_branch": "codex/pseudo-scalar-mediator/mediator-pairs",
   "source_dirty": false,
   "imported_module_relative_path": "hazma/pseudo_scalar_mediator/_pair.py",
   "source_sha256": {
-    "hazma/pseudo_scalar_mediator/_pair.py": "113660e64fe58fbe9bc762909618ffcaf661e3b86699029bed870c1110e5d6e4",
-    "test/pseudo_scalar_mediator/test_pair.py": "09e03af950127c949413ee352d82dda34c857f73fbfaea7762f328d1f32e904b"
+    "hazma/pseudo_scalar_mediator/_pair.py": "727e32f358be823b60948ea8d12d0f9bfa8e082f0108d8bc8df1015db51f575f",
+    "test/pseudo_scalar_mediator/test_pair.py": "cc61fae436d0f45eeae0306bb8ebc529ce92bc2c68fec5aff85ed73ad040f102"
   },
   "figure_script_sha256": "c3d17758c05d81891d6b5adff56d95782d6e6d29fc0b1e58e17a1b99738e363f",
   "public_inputs": {
@@ -116,9 +116,9 @@
       "dm_mass_mev": 147.0,
       "mediator_mass_mev": 112.0,
       "g_chi": 0.31,
-      "rate_mev_minus_2": 1.2985171157328728E-10,
+      "rate_mev_minus_2": 1.298517115732872E-10,
       "external_spinor_rate_mev_minus_2": "0.0000000001298517115732870697832072052702664988597781917734742051014",
-      "relative_residual": 1.5543122344752192E-15,
+      "relative_residual": 8.881784197001252E-16,
       "fractional_threshold_offset": 0.1
     }
   ],
@@ -165,9 +165,9 @@
       "dm_mass_mev": 80.0,
       "mediator_mass_mev": 170.0,
       "g_chi": 0.31,
-      "rate_mev_minus_2": 1.2581443860130177E-30,
+      "rate_mev_minus_2": 1.2581443860130178E-30,
       "external_spinor_rate_mev_minus_2": "1.258144386013016375030413971459525297443714790167498051723e-30",
-      "relative_residual": 8.881784197001252E-16,
+      "relative_residual": 1.1102230246251565E-15,
       "threshold_power": 5,
       "fractional_threshold_offset": 1E-9
     },
@@ -232,7 +232,7 @@
       "fractional_threshold_offset": 0.001
     }
   ],
-  "maximum_absolute_relative_spinor_residual": 1.5543122344752192E-15,
+  "maximum_absolute_relative_spinor_residual": 1.1102230246251565E-15,
   "checks": {
     "independent_spinor_rates_rtol_4e_minus_14": true,
     "photon_count_rtol_2e_minus_14": true,
@@ -242,7 +242,7 @@
   "photon_box": {
     "lower_endpoint_mev": 23.92528581504143,
     "upper_endpoint_mev": 131.07471418495857,
-    "count_integral": 1.4800000000000004,
+    "count_integral": 1.4800000000000002,
     "expected_count": 1.48,
     "energy_integral_mev": 114.70000000000002,
     "expected_energy_mev": 114.7,
