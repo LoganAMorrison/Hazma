@@ -1,0 +1,75 @@
+{
+  "evaluated_utc": "2026-12-07T02:20:23.542255+00:00",
+  "git_revision": "da0460b658df67367662c9168b379495e24e057f",
+  "dirty": false,
+  "implementation_source_sha256": "4852840516ab03128f7c2abaa4588be33b378009d04b8f404af828abaae44fc9",
+  "script_sha256": "f3befa2f38b065c0b162db4e50da4183a39460f99cf611489f8389175b08b5c7",
+  "public_card": {
+    "mediator_mass": 320.0,
+    "dm_mass": 40.0,
+    "g_chi": 0.07,
+    "scale": 1000000.0,
+    "photon_contact": -3.0,
+    "isovector": 1.0,
+    "pion_mass": 134.9768,
+    "decay_constant": 92.2,
+    "alpha": 0.007297352573756914
+  },
+  "card_units": "masses, scale, decay constant: MeV; others dimensionless",
+  "reference_method": "Independent GeV LAPACK solve(K,g), coherent contraction h.y; rates converted to MeV^-2",
+  "pole_method": "70-digit mpmath determinant roots, local complex continuation of dark-pair square root",
+  "modes": [
+    {
+      "center_MeV": 134.97679987583615,
+      "width_MeV": 0.000007762776462456796,
+      "determinant_residual_MeV4": "9.876575378762409979236950586044221974645321914455096571107723363545003e-63"
+    },
+    {
+      "center_MeV": 319.99999582803923,
+      "width_MeV": 0.060407634099076256,
+      "determinant_residual_MeV4": "8.608126039989522911263585346959179014619749902361348719419104983033853e-62"
+    }
+  ],
+  "windows": [
+    {
+      "window": "Overview: both modes sampled",
+      "points": 3104,
+      "max_abs_delta_over_incoherent": 7.552243724772117E-9,
+      "max_relative_away_from_zero": 7.552245162578686E-9
+    },
+    {
+      "window": "Destructive interference",
+      "points": 501,
+      "max_abs_delta_over_incoherent": 2.8883830089682356E-19,
+      "max_relative_away_from_zero": 4.296183409024934E-10
+    },
+    {
+      "window": "Pion-like mode",
+      "points": 501,
+      "max_abs_delta_over_incoherent": 7.552243724772117E-9,
+      "max_relative_away_from_zero": 7.552245162578686E-9
+    },
+    {
+      "window": "Mediator-like mode",
+      "points": 501,
+      "max_abs_delta_over_incoherent": 3.283051590331011E-14,
+      "max_relative_away_from_zero": 1.5232259897857148E-12
+    }
+  ],
+  "residual_definition": "(R_Hazma-R_reference)/R_incoherent; no division by a vanishing coherent rate",
+  "exact_zero": {
+    "q_MeV": 233.78667544306282,
+    "analytic_rate_MeV_minus2": 0,
+    "hazma_roundoff_rate_MeV_minus2": 1.7673212621186832E-53,
+    "reference_roundoff_rate_MeV_minus2": 6.35374652154222E-61,
+    "display": "Exact-zero roundoff omitted from log traces and annotated"
+  },
+  "sampling": "Overview includes all 501-point +/-5-width pole grids and 501-point zero grid",
+  "scope": "Restricted LO isovector (a, pi0), photon and Dirac dark-pair cuts only; q<=400 MeV and q<3 m_pi",
+  "versions": {
+    "python": "3.13.7",
+    "numpy": "2.5.5",
+    "matplotlib": "3.11.2",
+    "mpmath": "1.4.1"
+  }
+}
