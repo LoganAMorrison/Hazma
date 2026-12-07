@@ -96,6 +96,10 @@ remain a model-support boundary rather than an inferred zero width.
 
 ## Verification and numerical impact
 
+The neutral diagonal trace combines symmetry-related up/down terms
+before applying generator weights. The isospin G-parity amplitude
+and its forbidden conditional remain exactly zero across BLAS kernels.
+
 The review regressions cover a zero-width rho at its first accessible
 pole, extreme finite response rescaling, and the first open representable
 dipion invariant at a custom mass. The common-inverse check keeps the

@@ -178,8 +178,22 @@ class FlavorThreePionCuts:
             base[..., 1] -= isovector * excess / (3 * f**2)
             slope[:2] = (-axial * isovector / f, isovector / f**2)
         else:
-            base[..., 0] = 8 * b0 / f * np.dot(density, neutral**3)
-            base[..., 1:] = 16 * b0 / f**2 * (_GENERATORS @ (masses * neutral**3))
+            cubed = neutral**3
+            density_vertex = density[0] * cubed[0] + density[1] * cubed[1]
+            density_vertex += density[2] * cubed[2]
+            base[..., 0] = 8 * b0 / f * density_vertex
+            weighted = masses * cubed
+            nonstrange_sum = weighted[0] + weighted[1]
+            # Pair flavors before generator weights to preserve structural
+            # isospin zeros independently of BLAS fused-product rounding.
+            mass_vertex = np.array(
+                [
+                    _GENERATORS[0, 0] * (weighted[0] - weighted[1]),
+                    _GENERATORS[1, 0] * (nonstrange_sum - 2 * weighted[2]),
+                    _GENERATORS[2, 0] * (nonstrange_sum + weighted[2]),
+                ]
+            )
+            base[..., 1:] = 16 * b0 / f**2 * mass_vertex
         return base, slope
 
     def bare_amplitude(self, q: ArrayLike, x: ArrayLike, *, channel: str) -> np.ndarray:
