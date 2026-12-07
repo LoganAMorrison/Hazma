@@ -98,8 +98,22 @@ pub(super) fn integrate<F>(f: &mut F, a: f64, b: f64, points: &[f64], epsrel: f6
 where
     F: FnMut(f64) -> f64,
 {
+    integrate_with_floor(f, a, b, points, epsrel, 0.0)
+}
+
+fn integrate_with_floor<F>(
+    f: &mut F,
+    a: f64,
+    b: f64,
+    points: &[f64],
+    epsrel: f64,
+    epsabs: f64,
+) -> f64
+where
+    F: FnMut(f64) -> f64,
+{
     let opts = QuadOpts {
-        epsabs: 0.0,
+        epsabs,
         epsrel,
         limit: QUAD_LIMIT,
         points: Some(points),
@@ -972,10 +986,35 @@ impl PionDecay {
     /// this density omits.
     pub fn dnde(&self, daughter: Daughter, energy: f64, pion_energy: f64) -> f64 {
         let gamma_beta = momentum(pion_energy, self.pion_mass) / self.pion_mass;
+        self.boosted_density(
+            daughter,
+            energy,
+            pion_energy / self.pion_mass,
+            gamma_beta,
+            0.0,
+        )
+    }
+
+    /// Retain boosts that would round away when adding the pion mass.
+    pub(crate) fn kinetic_density(&self, daughter: Daughter, energy: f64, kinetic: f64) -> f64 {
+        let k = kinetic / self.pion_mass;
+        // At the charged endpoint, resolving relative error in a vanishing
+        // continuum can exhaust subdivision on roundoff. Allow an absolute
+        // density error of 1e-15 MeV⁻¹ there and in comparably small tails.
+        self.boosted_density(daughter, energy, 1.0 + k, (k * (2.0 + k)).sqrt(), 1e-15)
+    }
+
+    fn boosted_density(
+        &self,
+        daughter: Daughter,
+        energy: f64,
+        gamma: f64,
+        gamma_beta: f64,
+        density_floor: f64,
+    ) -> f64 {
         if gamma_beta == 0.0 {
             return self.rest_continuum(daughter, energy);
         }
-        let gamma = pion_energy / self.pion_mass;
         let mass = self.muon.daughter_mass(daughter);
         let (line_energy, line_count) = self.line(daughter);
         let line = line_count * box_density(energy, line_energy, mass, gamma, gamma_beta);
@@ -992,12 +1031,14 @@ impl PionDecay {
             let t = energy_from_momentum(k, mass);
             self.rest_continuum(daughter, t) / t
         };
-        let continuum = integrate(
+        let continuum = integrate_with_floor(
             &mut integrand,
             momentum(low, mass),
             momentum(high, mass),
             &[momentum(self.continuum_edges(daughter).0, mass)],
             PION_EPSREL,
+            // The boost divides this integral by 2γβ to give a density.
+            2.0 * gamma_beta * density_floor,
         );
         line + continuum / (2.0 * gamma_beta)
     }

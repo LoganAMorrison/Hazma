@@ -192,6 +192,26 @@ def pipi_gamma_events(
     the two labeled pion energies gives production-weighted decay yields.
     Closed channels and identically zero projected amplitudes raise.
     """
+    kinetic, probabilities = pipi_gamma_kinetics(
+        q, form_factor, response, pion_mass=pion_mass, order=order
+    )
+    energies = {
+        "gamma": kinetic["gamma"],
+        "pi+": pion_mass + kinetic["pi+"],
+        "pi-": pion_mass + kinetic["pi-"],
+    }
+    return energies, probabilities
+
+
+def pipi_gamma_kinetics(
+    q: float,
+    form_factor: FormFactor,
+    response: np.ndarray,
+    *,
+    pion_mass: float,
+    order: int,
+) -> tuple[dict[str, np.ndarray], np.ndarray]:
+    """Return event kinetic energies (MeV) and probabilities before mass rounding."""
     energy = _scalar(q, "q")
     mass = _scalar(pion_mass, "pion_mass", positive=False)
     if energy <= 2 * mass:
@@ -218,8 +238,8 @@ def pipi_gamma_events(
     probabilities = weights / norm
     photon = gap / (2 * energy)
     kinetic_sum = (energy - 2 * mass) - photon
-    plus = mass + (kinetic_sum - photon * beta * z) / 2
-    minus = mass + (kinetic_sum + photon * beta * z) / 2
+    plus = (kinetic_sum - photon * beta * z) / 2
+    minus = (kinetic_sum + photon * beta * z) / 2
     energies = {
         "gamma": np.broadcast_to(photon, weights.shape),
         "pi+": plus,

@@ -71,6 +71,14 @@ class PionMarginal:
     charge: int
     energies: np.ndarray
     weights: np.ndarray
+    kinetic: np.ndarray | None = None
+
+    def gamma_minus_one(self, production_mass: float) -> np.ndarray:
+        """Use kinetic energies in MeV before adding the mass can erase them."""
+        kinetic = self.kinetic
+        if kinetic is None:
+            kinetic = self.energies - production_mass
+        return kinetic / production_mass
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -268,6 +276,7 @@ class ThreePionCuts:
                 label=label,
                 charge={"pi+": 1, "pi-": -1}.get(label, 0),
                 energies=self.pion_mass + kinetic,
+                kinetic=kinetic,
                 weights=extent
                 * weights
                 * self._density_weight(
