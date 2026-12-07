@@ -19,6 +19,12 @@ observation interfaces.
 
 ## Scope
 
+The historical PS-0 contract covers generic source cards and matching.
+PS-1 covers the full supported model, channel rates, widths and
+benchmark families. PS-2 covers stable yields and primary lines. Tasks
+1 through 4 establish the low-energy numerical foundation before the
+generic model and the full acceptance checks.
+
 - Begin with one Dirac benchmark with real pseudoscalar lepton couplings.
 - Validate coherent neutral-meson and two-photon amplitudes before using
   them in the model. Test an interference zero as well as resonant rates.
@@ -28,10 +34,17 @@ observation interfaces.
 - Expose a supported benchmark model and stable spectra. Keep primary
   lines separate from continua and apply the Dirac population factor once
   in the observable.
-- The first source is isovector. Additional quark source directions,
-  high-energy matching, and UV fits require independent inputs. Bring
-  shared spectrum corrections into scope only where a planned acceptance
-  check requires them.
+- Implement the generic ALP source contract and physical matching for
+  derivative, Yukawa, gluonic, photon and mixed-CP dark couplings. Validate
+  the five benchmark families and support domains independently.
+- Include the matched non-indicative hadronic and radiative channels,
+  including charged-pion pairs with a photon and omega/phi plus photon,
+  within the selected theory's declared energy range. The rho-photon
+  narrow-width result is a reference for the resonant radiative channel.
+- Indicative eta/kaon channels and the kinetic-equilibrium relic
+  calculation remain optional. Declare any missing rates or yields that
+  would invalidate an inclusive result. Apply a shared decay correction
+  when the scheduled acceptance criteria require it.
 
 ## Numerical impact
 
@@ -102,25 +115,86 @@ spin-zero decay in flight and the inclusive two-decay multiplicity on
 a separate pair-open card. Declare the on-shell and narrow-width
 domain and the boundary for unavailable higher multiplicities.
 
-### Task 5 Model, observation interfaces and closeout
+### Task 5 Neutral-pion Dalitz spectra
 
-Expose the supported model through the maintained Python API. Verify
-branching and width bookkeeping, prompt lines, continua, and a
-representative photon and deposition calculation. Add reproducible
-benchmark inputs, the support and validity table, and practical
-examples. Document missing and approximate channels. Mark the project
-complete, update the index, and include the minor version and changelog.
-Run the closing preflight, Sphinx build and doctests, and smoke-test the
-wheel and sdist in clean environments.
+Implement the finite-electron-mass neutral-pion Dalitz response. Pin
+positron and photon counts, rest and boosted energy moments, endpoints
+and the deposition-weighted positron integral against an independent
+invariant-mass calculation. Expose additive providers for the new model
+and measure any changes to released paths.
+
+### Task 6 Generic ALP source cards
+
+Define immutable source inputs with explicit MeV conventions for masses,
+scale and widths. Declare the scalar and pseudoscalar dark couplings,
+fermion density and derivative sources, gluon and photon contacts,
+chiral rotation, representative, and theory. Provide canonical
+serialization and fingerprints for Yukawa, gluonic, isovector,
+electron-only and mixed-CP cards. Test invalid input, immutability and
+card reproduction. Record each card's physical matching prerequisites.
+
+### Task 7 Matched elementary and mixed-CP rates
+
+Validate finite fermion loops, heavy-quark gluon matching, and the regular
+photon contact with independent sign and operator-basis checks. Pin
+the mixed scalar/pseudoscalar dark widths and s-channel rates against
+spin traces. Derive and verify coherent t/u pair rates with an independent
+spin sum and angular integral. Check pure and mixed threshold limits.
+
+### Task 8 Coherent flavor and singlet amplitudes
+
+Extend neutral mixing to the supported pion, eta and eta-prime sources.
+Validate the rotation and representative invariants, regular photon
+contact, coherent phase and pole prescriptions against independent
+amplitudes. Add matched cuts once and pin the physical-mode or
+propagator observables in their validity ranges. Establish mixing,
+threshold and missing-provider guards before enabling new sources.
+
+### Task 9 Differential hadronic and radiative channels
+
+Extend the leading source channels required by the declared theory.
+Verify three-body and radiative amplitudes, including charged-pion pairs
+with a photon and omega/phi plus photon, using independent amplitude
+and integrated-rate references. Specify threshold and energy support,
+phase-space symmetry, resonance interference and conditional production
+weights. Account for the rho contribution inside its radiative final
+state.
+
+### Task 10 Public source model and rates
+
+Connect the verified source card, matched channels, and production kernels
+to `PseudoScalarMediator(TheoryAnn)`. Check vectorized cross sections,
+per-pair rates, finite threshold branching, partial and total widths,
+invisible decay and dressed resonance metadata. Document width-override
+semantics for the supported propagator, with independent physical decay
+branching. Run acceptance checks for all five source families and refuse
+inclusive rates with active unavailable contributions.
+
+### Task 11 Stable yields and observations
+
+Connect the verified stable decay responses to every claimed active
+production channel. Apply the neutral-pion Dalitz response and keep
+pion production weights and secondary decays distinct. Pin charge/particle
+counts, neutrino flavors, lines, continuum, endpoint support and pair
+multiplicity. Validate photon observations and CMB deposition against
+independent folds for leptonic, hadronic and pair benchmarks.
+
+### Task 12 Benchmarks and closeout
+
+Package the supported benchmark cards with reproducible physics checks,
+the source/channel support table, and public examples. Record remaining
+indicative or unavailable domains and follow-ups. Mark the project
+complete, update the project index and include the planned minor version
+and measured changelog. Run closing preflight, Sphinx HTML and doctests,
+and clean wheel and sdist builds and import smokes.
 
 ## Dependencies
 
 - The [visible axial spectra project](../visible-axial-spectra/PLAN.md)
   supplies rate conventions, stable yields, observation interfaces and
   support guards through Tasks 9 and 13.
-- PR order is Tasks 1 through 5. Independent oracles
-  and fixture preparation can proceed once the corresponding inputs
-  and interfaces are fixed.
+- Publish Tasks 1 through 12 in dependency order. Prepare independent
+  oracles and fixtures once their inputs and interfaces are fixed.
 
 ## Change control
 
