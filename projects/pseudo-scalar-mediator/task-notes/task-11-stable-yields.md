@@ -27,16 +27,16 @@ polarized charged-pion rest kernels, leaving existing spectrum wrappers
 on their released paths. The stable response and two isotropic boosts
 preserve prompt support and do not repeat the primary branches. Pion
 kinetic excess is retained when the total energy rounds to rest.
-The charged-pion kinetic binding keeps absolute density error below
-its 1e-15 MeV^-1 integration budget with the inherited tolerance
-for the total-energy binding.
+The charged-pion kinetic binding requests a 1e-15 MeV^-1 absolute
+quadrature tolerance alongside the relative tolerance. The
+total-energy binding retains its original tolerances.
 
 Keep the detector response and CMB deposition fold downstream of the
 stable injection. Apply the kinematic, completeness, and prompt narrow
 decay conditions of each calculation. Use exact-rest CMB only where
 its inclusive source is complete. Integrate primary pair boxes on
-their finite support for CMB deposition and resolve them separately
-in the detector convolution.
+their finite support for CMB deposition in both model constructors.
+The detector convolution also resolves the exact box support.
 
 ## Verification
 

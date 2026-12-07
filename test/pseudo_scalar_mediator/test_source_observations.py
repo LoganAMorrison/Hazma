@@ -203,6 +203,45 @@ def test_source_narrow_pair_cmb_matches_exact_box_fold(
     )
     model = PseudoScalarMediator.from_source(source)
     incoming_energy = mx * (1 + vx_cmb(mx, x_kd) ** 2 / 2)
+    expected = _narrow_pair_cmb_reference(model, incoming_energy, channel)
+    actual = model.f_eff_g(x_kd=x_kd) if photon else model.f_eff_ep(x_kd=x_kd)
+    # The narrow support is entirely inside one linear table interval.
+    assert actual == pytest.approx(expected, rel=2e-10)
+
+
+@pytest.mark.parametrize("channel", ["g g", "e e"])
+def test_restricted_narrow_pair_cmb_matches_exact_box_fold(channel: str) -> None:
+    photon = channel == "g g"
+    if photon:
+        # The muon loop cancels the production photon amplitude while the
+        # on-shell mediator retains a prompt two-photon width.
+        model = PseudoScalarMediator(
+            100.0000001,
+            100.0,
+            1.0,
+            g_mu=0.02,
+            scale=1.0,
+            photon_contact=0.0006519873813766962,
+        )
+    else:
+        # The small rest-frame speed keeps the electron box narrow even
+        # when the mediators are produced well above their threshold.
+        model = PseudoScalarMediator(
+            1.3, 2 * parameters.electron_mass + 1e-8, 1.0, g_e=0.01
+        )
+    incoming_energy = model.mx * (1 + vx_cmb(model.mx, 1e-4) ** 2 / 2)
+    expected = _narrow_pair_cmb_reference(model, incoming_energy, channel)
+    actual = model.f_eff_g() if photon else model.f_eff_ep()
+    # Each contributing response is a line or an exact table fold of a
+    # uniform box, so quadrature error is at the level of rounding.
+    assert actual == pytest.approx(expected, rel=2e-10)
+
+
+def _narrow_pair_cmb_reference(
+    model: PseudoScalarMediator, incoming_energy: float, channel: str
+) -> float:
+    photon = channel == "g g"
+    ma = model.ma
     branches = model.annihilation_branching_fractions(2 * incoming_energy)
     widths = model.partial_widths()
     energy_ev, table = f_eff_g_data if photon else f_eff_ep_data
@@ -232,10 +271,7 @@ def test_source_narrow_pair_cmb_matches_exact_box_fold(
         )[0]
     )
     primary = 2 * branches[channel] * energy_weight(incoming_energy)
-    expected = (box + primary) / (2 * mx)
-    actual = model.f_eff_g(x_kd=x_kd) if photon else model.f_eff_ep(x_kd=x_kd)
-    # The narrow support is entirely inside one linear table interval.
-    assert actual == pytest.approx(expected, rel=2e-10)
+    return (box + primary) / (2 * model.mx)
 
 
 @pytest.mark.parametrize(

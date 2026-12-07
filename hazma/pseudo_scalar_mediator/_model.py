@@ -8,7 +8,7 @@ from functools import cached_property, partial
 
 import numpy as np
 from scipy.integrate import quad
-from scipy.interpolate import InterpolatedUnivariateSpline
+from scipy.interpolate import InterpolatedUnivariateSpline, interp1d
 from scipy.linalg import eigh
 
 from hazma import parameters, spectra
@@ -48,6 +48,10 @@ def _real(value: RealOrRealArray, name: str) -> np.ndarray:
 def _result(value: RealOrRealArray) -> RealOrRealArray:
     array = np.asarray(value)
     return array.item() if array.ndim == 0 else array
+
+
+def _deposition_floor(fs: str) -> float:
+    return float(f_eff_g.x[0]) if fs == "g g" else parameters.electron_mass
 
 
 @dataclass(frozen=True)
@@ -913,6 +917,114 @@ class PseudoScalarMediator(TheoryAnn):
             energy_res,
             n_pts,
         )
+
+    def _f_eff_helper(self, fs: str, x_kd: float = 1e-4, mode: str = "quad") -> float:
+        q = 2 * self.mx * (1 + 0.5 * vx_cmb(self.mx, x_kd) ** 2)
+        lower = _deposition_floor(fs)
+        if q / 2 <= lower:
+            return super()._f_eff_helper(fs, x_kd, mode)
+        branches = self.annihilation_branching_fractions(q)
+        pair_fraction = branches["a a"]
+        if not pair_fraction:
+            return super()._f_eff_helper(fs, x_kd, mode)
+        decay = self._pair_decays(q)
+        if not decay.get(fs, 0):
+            return super()._f_eff_helper(fs, x_kd, mode)
+        product = "photon" if fs == "g g" else "positron"
+
+        def density(energies: np.ndarray) -> np.ndarray:
+            # Remove the primary pair box before the whole-range continuum fold.
+            result = pair_fraction * self._pair_lepton_yield(
+                energies, q, product, decay
+            )
+            for channel, branch in branches.items():
+                if channel != "a a" and branch:
+                    result += branch * self._yield(energies, q, channel, product)
+            return result
+
+        if mode == "interp":
+            grid = np.geomspace(lower, q / 2, 1000)
+            continuum = interp1d(
+                grid, density(grid), bounds_error=False, fill_value=0.0
+            )
+        else:
+
+            def continuum(energy: float) -> float:
+                return float(density(np.array([energy]))[0])
+
+        return self._fold_deposition(fs, q, pair_fraction, continuum)
+
+    def _fold_deposition(
+        self,
+        fs: str,
+        q: float,
+        pair_fraction: float,
+        continuum: Callable[[float], float],
+        *,
+        continuum_breaks: np.ndarray | None = None,
+    ) -> float:
+        """Fold a smooth spectrum and primary injection features at MeV energies.
+
+        The continuum starts at the photon table floor or the electron rest
+        mass and ends at q/2. Electron efficiency is tabulated in kinetic
+        energy and the total-energy weight counts both charges. A primary pair
+        box is integrated over its support and each line is evaluated directly.
+        """
+        photon = fs == "g g"
+        lower = _deposition_floor(fs)
+        table = f_eff_g if photon else f_eff_ep
+        product = "photon" if photon else "positron"
+        multiplicity = 1 if photon else 2
+
+        def efficiency(e: float) -> float:
+            return float(
+                table(e)
+                if photon
+                else table(max(e - parameters.electron_mass, float(table.x[0])))
+            )
+
+        knots = table.x if photon else table.x + parameters.electron_mass
+        points = (
+            None
+            if continuum_breaks is None
+            else sorted(
+                set([*continuum_breaks, *knots[(lower < knots) & (knots < q / 2)]])
+            )
+        )
+        deposited = quad(
+            lambda e: e * multiplicity * continuum(e) * efficiency(e),
+            lower,
+            q / 2,
+            points=points,
+            limit=50 if points is None else len(points) + 100,
+            epsabs=0,
+            epsrel=1e-3,
+        )[0]
+        if pair_fraction:
+            lo, hi, count = self._pair_box(q, product)
+            box_lower = max(lo, lower)
+            if count and hi > box_lower:
+                # The full width normalizes each box even when the photon
+                # table rejects the portion below its first energy.
+                box_knots = knots[(box_lower < knots) & (knots < hi)]
+                box = quad(
+                    lambda e: e * efficiency(e),
+                    box_lower,
+                    hi,
+                    points=box_knots,
+                )[0]
+                deposited += multiplicity * pair_fraction * count * box / (hi - lo)
+        lines = self.gamma_ray_lines(q) if photon else self.positron_lines(q)
+        for channel, line in lines.items():
+            energy = line["energy"]
+            if energy >= lower:
+                deposited += (
+                    energy
+                    * line["bf"]
+                    * efficiency(energy)
+                    * (2 if channel == fs else 1)
+                )
+        return deposited / (2 * self.mx)
 
     def _gamma_ray_line_energies(self, e_cm: RealOrRealArray) -> dict[str, float]:
         self._complete(e_cm, product="photon")
@@ -1984,8 +2096,7 @@ class _SourceMediator(PseudoScalarMediator):
         if branches["a a"]:
             decay = self._pair_decays(q)
             hadronic |= any(decay.get(channel, 0) for channel in hadronic_channels)
-            lower = f_eff_g.x[0] if fs == "g g" else parameters.electron_mass
-            has_box = bool(decay.get(fs, 0) and q / 2 > lower)
+            has_box = bool(decay.get(fs, 0) and q / 2 > _deposition_floor(fs))
         if hadronic or has_box:
             return self._source_prepared_deposition(fs, q)
         return super()._f_eff_helper(fs, x_kd, mode)
@@ -1993,19 +2104,12 @@ class _SourceMediator(PseudoScalarMediator):
     def _source_prepared_deposition(
         self, fs: str, q: float, *, order: int = _SOURCE_DEPOSITION_ORDER
     ) -> float:
-        """Fold a support-aware injection grid with inherited CMB conventions.
-
-        Primary boxes are folded over their exact support in MeV, and
-        production lines are evaluated individually. Electron efficiencies use
-        kinetic energy while energy weights use total energy and count both charges.
-        """
+        """Prepare the source continuum in MeV for the shared CMB fold."""
         photon = fs == "g g"
-        lower = float(f_eff_g.x[0]) if photon else parameters.electron_mass
-        table = f_eff_g if photon else f_eff_ep
+        lower = _deposition_floor(fs)
         product = "photon" if photon else "positron"
         branches = self.annihilation_branching_fractions(q)
         pair_fraction = branches["a a"]
-        multiplicity = 1 if photon else 2
         breaks = []
         if branches.get("pi pi g", 0):
             pion = self._source_rates.radiative_vertices.pion_mass
@@ -2032,51 +2136,11 @@ class _SourceMediator(PseudoScalarMediator):
             density += pair_fraction * self._pair_lepton_yield(
                 grid, q, product, self._pair_decays(q)
             )
-        spline = InterpolatedUnivariateSpline(grid, multiplicity * density, k=1, ext=1)
+        spline = InterpolatedUnivariateSpline(grid, density, k=1, ext=1)
 
-        def efficiency(e: float) -> float:
-            return float(
-                table(e)
-                if photon
-                else table(max(e - parameters.electron_mass, float(table.x[0])))
-            )
-
-        knots = table.x if photon else table.x + parameters.electron_mass
-        points = sorted(set([*edges, *[x for x in knots if lower < x < q / 2]]))
-        deposited = quad(
-            lambda e: e * spline(e) * efficiency(e),
-            lower,
-            q / 2,
-            points=points,
-            limit=len(points) + 100,
-            epsabs=0,
-            epsrel=1e-3,
-        )[0]
-        if pair_fraction:
-            lo, hi, count = self._pair_box(q, product)
-            box_lower = max(lo, lower)
-            if count and hi > box_lower:
-                # The full width normalizes each box even when the photon
-                # table rejects the portion below its first energy.
-                box_knots = knots[(box_lower < knots) & (knots < hi)]
-                box = quad(
-                    lambda e: e * efficiency(e),
-                    box_lower,
-                    hi,
-                    points=box_knots,
-                )[0]
-                deposited += multiplicity * pair_fraction * count * box / (hi - lo)
-        lines = self.gamma_ray_lines(q) if photon else self.positron_lines(q)
-        for channel, line in lines.items():
-            energy = line["energy"]
-            if energy >= lower:
-                deposited += (
-                    energy
-                    * line["bf"]
-                    * efficiency(energy)
-                    * (2 if channel == fs else 1)
-                )
-        return deposited / (2 * self.mx)
+        return self._fold_deposition(
+            fs, q, pair_fraction, spline, continuum_breaks=edges
+        )
 
     def gamma_ray_lines(
         self,
