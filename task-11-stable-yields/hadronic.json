@@ -1,0 +1,114 @@
+{
+  "synthetic": true,
+  "reference_arithmetic_status": "passed",
+  "differential_count_rtol": 0.01,
+  "grid_convergence_rtol": 0.005,
+  "input": {
+    "dm_mass_mev": 40.0,
+    "mediator_mass_mev": 320.0,
+    "scale_mev": 1000000.0,
+    "g_p": 0.07,
+    "c_g": 1.0,
+    "theory": "hls"
+  },
+  "cme_mev": 450.0,
+  "anomaly_mass_mev": 850.0,
+  "decay_branches": {
+    "dalitz": 0.01174,
+    "pion_mu": 0.999877,
+    "pion_e": 0.000123
+  },
+  "reference_counts": {
+    "positron": [
+      1.01174,
+      0.03522
+    ],
+    "charged_neutrino": [
+      2.0,
+      3.999508,
+      0.0
+    ]
+  },
+  "reference": "Pion decay multiplicity and accepted PDG branch arithmetic; exact conditional marginal normalization; two-body endpoint bounds",
+  "script_sha256": "80e492a9ba9aab25b1606b3c9cefad8d21c39feb5addb897684883661edeeb18",
+  "git_head": "7747c395f39565cd8f9621e1ea6a7c3479accebb",
+  "implementation_status": "passed",
+  "errors": {
+    "0": {
+      "measured": 1.0117388777191505,
+      "reference": 1.01174,
+      "absolute": -1.1222808495858771e-06
+    },
+    "1": {
+      "measured": 0.03521715672704285,
+      "reference": 0.03522,
+      "absolute": -2.8432729571523097e-06
+    },
+    "2": {
+      "measured": 1.9999999971980105,
+      "reference": 2.0,
+      "absolute": -2.801989529288562e-09
+    },
+    "3": {
+      "measured": 4.000973251772534,
+      "reference": 3.999508,
+      "absolute": 0.0014652517725335379
+    },
+    "4": {
+      "measured": 0.0,
+      "reference": 0.0,
+      "absolute": 0.0
+    }
+  },
+  "approximation": "Common-mass production; physical decay masses at fixed pion gamma",
+  "production_mass_mev": 137.273595,
+  "support_bounds_mev": {
+    "gamma_max": 1.181483836853353,
+    "charged_positron": 126.3600743757199,
+    "neutral_positron": 122.19955007801188,
+    "neutrino": 126.35786395724647
+  },
+  "conditional_marginals": {
+    "pi pi pi0": [
+      {
+        "label": "pi+",
+        "charge": 1,
+        "weight_sum": 0.9999999999999999,
+        "energy_mean_mev": 150.60622120884446
+      },
+      {
+        "label": "pi-",
+        "charge": -1,
+        "weight_sum": 0.9999999999999999,
+        "energy_mean_mev": 150.60622120884446
+      },
+      {
+        "label": "pi0",
+        "charge": 0,
+        "weight_sum": 0.9999999999999999,
+        "energy_mean_mev": 148.787557582311
+      }
+    ],
+    "pi0 pi0 pi0": [
+      {
+        "label": "pi0[0]",
+        "charge": 0,
+        "weight_sum": 0.9999999999999999,
+        "energy_mean_mev": 150.0
+      },
+      {
+        "label": "pi0[1]",
+        "charge": 0,
+        "weight_sum": 0.9999999999999999,
+        "energy_mean_mev": 150.0
+      },
+      {
+        "label": "pi0[2]",
+        "charge": 0,
+        "weight_sum": 0.9999999999999999,
+        "energy_mean_mev": 150.0
+      }
+    ]
+  },
+  "integration_points": 801
+}
