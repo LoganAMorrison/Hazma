@@ -1,7 +1,7 @@
 {
-  "head": "135cd16b6b4dd3f4f45e9ab6287d48bcfa7529c8",
+  "head": "e20670e770dac8c38bf6964d8af11bc3dbe3ef9f",
   "source_state": "committed clean snapshot",
-  "rates_sha256": "09cf5dd8b8855c483655749cd1e5a1029e4a8da0dd8bc1ed576c8a0e6418d1cc",
+  "rates_sha256": "3c4a7f7da4d935292977b21616663b3cdce1b190fcf661f3f1dec6fd64b619ca",
   "script_sha256": "3812451250acebe9abb2a66f3f8d2818701fd2957b71f9b046745bb55be47ace",
   "benchmark": {
     "m_chi_MeV": 55.0,
