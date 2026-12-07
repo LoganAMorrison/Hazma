@@ -1,0 +1,260 @@
+{
+  "schema": "hazma-pair-figure-v1",
+  "generated_utc": "2026-12-07T03:19:33.978456+00:00",
+  "source_head": "97f2d15512846a6a8e547a5fa5ce4f632f27a809",
+  "source_branch": "codex/pseudo-scalar-mediator/mediator-pairs",
+  "source_dirty": false,
+  "imported_module_relative_path": "hazma/pseudo_scalar_mediator/_pair.py",
+  "source_sha256": {
+    "hazma/pseudo_scalar_mediator/_pair.py": "113660e64fe58fbe9bc762909618ffcaf661e3b86699029bed870c1110e5d6e4",
+    "test/pseudo_scalar_mediator/test_pair.py": "09e03af950127c949413ee352d82dda34c857f73fbfaea7762f328d1f32e904b"
+  },
+  "figure_script_sha256": "c3d17758c05d81891d6b5adff56d95782d6e6d29fc0b1e58e17a1b99738e363f",
+  "public_inputs": {
+    "interaction": "L_int=-i g_chi a chibar gamma5 chi",
+    "pair_open_card": {
+      "dm_mass_mev": 147.0,
+      "mediator_mass_mev": 112.0,
+      "g_chi": 0.31
+    },
+    "production_offsets": [
+      1E-10,
+      1E-7,
+      0.0001,
+      0.01,
+      0.05,
+      0.1
+    ],
+    "threshold_cards": [
+      {
+        "dm_mass_mev": 147.0,
+        "mediator_mass_mev": 112.0,
+        "power": 2
+      },
+      {
+        "dm_mass_mev": 80.0,
+        "mediator_mass_mev": 170.0,
+        "power": 5
+      },
+      {
+        "dm_mass_mev": 100.0,
+        "mediator_mass_mev": 100.0,
+        "power": 7
+      }
+    ],
+    "threshold_offsets": [
+      1E-9,
+      0.00001,
+      0.001
+    ],
+    "photon_box": {
+      "cme_mev": 310.0,
+      "mediator_mass_mev": 112.0,
+      "branching_fraction": 0.37,
+      "branching_role": "test weight; physical model supplies decay branching"
+    }
+  },
+  "rate_checks": [
+    {
+      "label": "pair-open",
+      "cme_mev": 294.0000000294,
+      "dm_mass_mev": 147.0,
+      "mediator_mass_mev": 112.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 1.2730065093517913E-19,
+      "external_spinor_rate_mev_minus_2": "1.273006509351791652283144982684861533246200993487279381733e-19",
+      "relative_residual": -3.3306690738754696E-16,
+      "fractional_threshold_offset": 1E-10
+    },
+    {
+      "label": "pair-open",
+      "cme_mev": 294.0000294,
+      "dm_mass_mev": 147.0,
+      "mediator_mass_mev": 112.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 1.2730072942056057E-16,
+      "external_spinor_rate_mev_minus_2": "0.000000000000000127300729420560576451935106260991775102955852412767193465",
+      "relative_residual": 0.0,
+      "fractional_threshold_offset": 1E-7
+    },
+    {
+      "label": "pair-open",
+      "cme_mev": 294.0294,
+      "dm_mass_mev": 147.0,
+      "mediator_mass_mev": 112.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 1.2731274713564874E-13,
+      "external_spinor_rate_mev_minus_2": "0.0000000000001273127471356487199034236866877902268794367208382095275498",
+      "relative_residual": 2.220446049250313E-16,
+      "fractional_threshold_offset": 0.0001
+    },
+    {
+      "label": "pair-open",
+      "cme_mev": 296.94,
+      "dm_mass_mev": 147.0,
+      "mediator_mass_mev": 112.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 1.2838229849852584E-11,
+      "external_spinor_rate_mev_minus_2": "0.00000000001283822984985257107149849001979409860745668460198849052793",
+      "relative_residual": 1.1102230246251565E-15,
+      "fractional_threshold_offset": 0.01
+    },
+    {
+      "label": "pair-open",
+      "cme_mev": 308.7,
+      "dm_mass_mev": 147.0,
+      "mediator_mass_mev": 112.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 6.52969095676198E-11,
+      "external_spinor_rate_mev_minus_2": "0.00000000006529690956761981572324896926935043034358787834659956130153",
+      "relative_residual": -2.220446049250313E-16,
+      "fractional_threshold_offset": 0.05
+    },
+    {
+      "label": "pair-open",
+      "cme_mev": 323.40000000000003,
+      "dm_mass_mev": 147.0,
+      "mediator_mass_mev": 112.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 1.2985171157328728E-10,
+      "external_spinor_rate_mev_minus_2": "0.0000000001298517115732870697832072052702664988597781917734742051014",
+      "relative_residual": 1.5543122344752192E-15,
+      "fractional_threshold_offset": 0.1
+    }
+  ],
+  "threshold_checks": [
+    {
+      "label": "Incoming",
+      "cme_mev": 294.000000294,
+      "dm_mass_mev": 147.0,
+      "mediator_mass_mev": 112.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 1.2730072488241855E-18,
+      "external_spinor_rate_mev_minus_2": "0.00000000000000000127300724882418469343319286629351424702261709229330354389",
+      "relative_residual": 6.661338147750939E-16,
+      "threshold_power": 2,
+      "fractional_threshold_offset": 1E-9
+    },
+    {
+      "label": "Incoming",
+      "cme_mev": 294.00294,
+      "dm_mass_mev": 147.0,
+      "mediator_mass_mev": 112.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 1.2730192142685489E-14,
+      "external_spinor_rate_mev_minus_2": "0.00000000000001273019214268549259210407575024808479360427422516122081796",
+      "relative_residual": -2.220446049250313E-16,
+      "threshold_power": 2,
+      "fractional_threshold_offset": 0.00001
+    },
+    {
+      "label": "Incoming",
+      "cme_mev": 294.294,
+      "dm_mass_mev": 147.0,
+      "mediator_mass_mev": 112.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 1.2741988184574338E-12,
+      "external_spinor_rate_mev_minus_2": "0.000000000001274198818457433974407032941111911756395140134082187567097",
+      "relative_residual": -1.1102230246251565E-16,
+      "threshold_power": 2,
+      "fractional_threshold_offset": 0.001
+    },
+    {
+      "label": "Outgoing",
+      "cme_mev": 340.00000034000004,
+      "dm_mass_mev": 80.0,
+      "mediator_mass_mev": 170.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 1.2581443860130177E-30,
+      "external_spinor_rate_mev_minus_2": "1.258144386013016375030413971459525297443714790167498051723e-30",
+      "relative_residual": 8.881784197001252E-16,
+      "threshold_power": 5,
+      "fractional_threshold_offset": 1E-9
+    },
+    {
+      "label": "Outgoing",
+      "cme_mev": 340.0034,
+      "dm_mass_mev": 80.0,
+      "mediator_mass_mev": 170.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 1.2580502293096678E-20,
+      "external_spinor_rate_mev_minus_2": "1.2580502293096687716648465878737483058703415839581282828e-20",
+      "relative_residual": -6.661338147750939E-16,
+      "threshold_power": 5,
+      "fractional_threshold_offset": 0.00001
+    },
+    {
+      "label": "Outgoing",
+      "cme_mev": 340.34,
+      "dm_mass_mev": 80.0,
+      "mediator_mass_mev": 170.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 1.248811324760183E-15,
+      "external_spinor_rate_mev_minus_2": "0.000000000000001248811324760183503885897431724377034428758542199767601438",
+      "relative_residual": -4.440892098500626E-16,
+      "threshold_power": 5,
+      "fractional_threshold_offset": 0.001
+    },
+    {
+      "label": "Coincident",
+      "cme_mev": 200.00000020000002,
+      "dm_mass_mev": 100.0,
+      "mediator_mass_mev": 100.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 1.752874227740053E-38,
+      "external_spinor_rate_mev_minus_2": "1.752874227740053318334757307905489168094516126999614170401e-38",
+      "relative_residual": -3.3306690738754696E-16,
+      "threshold_power": 7,
+      "fractional_threshold_offset": 1E-9
+    },
+    {
+      "label": "Coincident",
+      "cme_mev": 200.002,
+      "dm_mass_mev": 100.0,
+      "mediator_mass_mev": 100.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 1.7525854327417477E-24,
+      "external_spinor_rate_mev_minus_2": "1.752585432741747572371575949539811763607386457227388130951e-24",
+      "relative_residual": 0.0,
+      "threshold_power": 7,
+      "fractional_threshold_offset": 0.00001
+    },
+    {
+      "label": "Coincident",
+      "cme_mev": 200.2,
+      "dm_mass_mev": 100.0,
+      "mediator_mass_mev": 100.0,
+      "g_chi": 0.31,
+      "rate_mev_minus_2": 1.7243509757343597E-17,
+      "external_spinor_rate_mev_minus_2": "0.00000000000000001724350975734359928614730453064739620519186053497056583646",
+      "relative_residual": -2.220446049250313E-16,
+      "threshold_power": 7,
+      "fractional_threshold_offset": 0.001
+    }
+  ],
+  "maximum_absolute_relative_spinor_residual": 1.5543122344752192E-15,
+  "checks": {
+    "independent_spinor_rates_rtol_4e_minus_14": true,
+    "photon_count_rtol_2e_minus_14": true,
+    "photon_energy_rtol_2e_minus_14": true,
+    "photon_box_height_rtol_2e_minus_14": true
+  },
+  "photon_box": {
+    "lower_endpoint_mev": 23.92528581504143,
+    "upper_endpoint_mev": 131.07471418495857,
+    "count_integral": 1.4800000000000004,
+    "expected_count": 1.48,
+    "energy_integral_mev": 114.70000000000002,
+    "expected_energy_mev": 114.7,
+    "maximum_interior_relative_residual": 2.220446049250313E-16
+  },
+  "dimensions_pixels": [
+    800,
+    660
+  ],
+  "artifacts": [
+    "pair_acceptance.png",
+    "pair_acceptance.pdf",
+    "receipt.json"
+  ]
+}
