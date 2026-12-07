@@ -1,5 +1,5 @@
 {
-  "commit": "7747c395f39565cd8f9621e1ea6a7c3479accebb",
+  "commit": "fa5dc79ba85245c980cb1ca2404f065d55359b83",
   "parent_card": {
     "dm_mass_mev": 55.00001,
     "mediator_mass_mev": 55.0,
@@ -35,6 +35,19 @@
     2.942640674991531e-07,
     1.027534190297518e-07
   ],
+  "restricted_photon_default": {
+    "input": {
+      "mx": 100.0000001,
+      "ma": 100.0,
+      "g_chi": 1.0,
+      "g_mu": 0.02,
+      "scale": 1.0,
+      "photon_contact": 0.0006519873813766962
+    },
+    "q_mev": 200.00000020220898,
+    "measured_f_eff": 0.7296993279314686,
+    "reference_f_eff": 0.7296993279314686
+  },
   "reference": "Direct phase-space box and production lines, folded with the same deposition tables. The box calculation uses exact endpoints and counts four photons or charge-summed four leptons per pair.",
   "command": "python cmb_pair_figure.py --repo . --output figures"
 }

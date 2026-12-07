@@ -31,7 +31,7 @@
   },
   "reference": "Pion decay multiplicity and accepted PDG branch arithmetic; exact conditional marginal normalization; two-body endpoint bounds",
   "script_sha256": "80e492a9ba9aab25b1606b3c9cefad8d21c39feb5addb897684883661edeeb18",
-  "git_head": "7747c395f39565cd8f9621e1ea6a7c3479accebb",
+  "git_head": "fa5dc79ba85245c980cb1ca2404f065d55359b83",
   "implementation_status": "passed",
   "errors": {
     "0": {

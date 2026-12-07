@@ -1,5 +1,5 @@
 {
-  "commit": "7747c395f39565cd8f9621e1ea6a7c3479accebb",
+  "commit": "fa5dc79ba85245c980cb1ca2404f065d55359b83",
   "source_sha256": {
     "hazma": "9233c6418c79e5031286b02b0ba0601db35b180a7ae3317858c91fa72b2d9d57",
     "hazma._core": "2e956c0626d7407fc0cb9a30675aa75451b9cc9e1feec19cf14709cda046352d",
@@ -44,7 +44,7 @@
     "hazma.pseudo_scalar_mediator._lepton_photons": "10c6554ddcf2fddcc0a3cd6dd72dea1bb270903d8f54435ba96c2e1ff62dc284",
     "hazma.pseudo_scalar_mediator._matching": "48cdf2c9e6e800eedd84dc92a0730194514502503d5e84059b4294227bb0a068",
     "hazma.pseudo_scalar_mediator._mixed_cp": "8c3ff078fb5376e51021c15e3abaa380aa8f14752813e2652531b40b8ffc0c0b",
-    "hazma.pseudo_scalar_mediator._model": "68982a656f43f7a91818717af8b23abef1385ff3d29aef4ae2a2d278fb20859a",
+    "hazma.pseudo_scalar_mediator._model": "a00866403598ad0c5bbc994355096db66133cb416f2c0075a00a7fc8d9afab24",
     "hazma.pseudo_scalar_mediator._neutral": "a94e48d3a1ca5f7061f67c96eb89bfc57b0f2c8275b0e79150294b4c0710d290",
     "hazma.pseudo_scalar_mediator._pair": "727e32f358be823b60948ea8d12d0f9bfa8e082f0108d8bc8df1015db51f575f",
     "hazma.pseudo_scalar_mediator._radiative": "982c3b2e7fe2c55d3274b088272c2c0f602d50a2b65b2a3821493c543d2cad36",

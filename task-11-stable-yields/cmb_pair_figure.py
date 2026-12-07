@@ -35,7 +35,7 @@ def main() -> None:
     sys.path.insert(0, str(repo))
     import hazma
     from hazma import parameters
-    from hazma.cmb import f_eff_ep, f_eff_g
+    from hazma.cmb import f_eff_ep, f_eff_g, vx_cmb
     from hazma.pseudo_scalar_mediator import PseudoScalarMediator, PseudoScalarSource
 
     assert repo in Path(hazma.__file__).resolve().parents
@@ -78,6 +78,44 @@ def main() -> None:
         f_eff = model.f_eff_g if photon else model.f_eff_ep
         observed.append(float(f_eff(x_kd=np.inf)))
     np.testing.assert_allclose(observed, references, rtol=5e-5, atol=0)
+
+    restricted_input = dict(
+        mx=100.0000001,
+        ma=100.0,
+        g_chi=1.0,
+        g_mu=0.02,
+        scale=1.0,
+        photon_contact=0.0006519873813766962,
+    )
+    restricted = PseudoScalarMediator(**restricted_input)
+    restricted_q = 2 * restricted.mx * (1 + 0.5 * vx_cmb(restricted.mx, 1e-4) ** 2)
+    restricted_branch = restricted.annihilation_branching_fractions(restricted_q)
+    restricted_width = restricted.partial_widths()
+    edge = 2 * restricted.ma
+    half = np.sqrt((restricted_q - edge) * (restricted_q + edge)) / 4
+    restricted_center = restricted_q / 4
+
+    def restricted_deposited(x: float) -> float:
+        energy = restricted_center + half * x
+        return energy * f_eff_g(energy)
+
+    scale = (
+        2
+        * restricted_branch["a a"]
+        * (restricted_width["g g"] / restricted_width["total"])
+        / (2 * restricted.mx)
+    )
+    restricted_reference = float(
+        scale * quad(restricted_deposited, -1, 1)[0]
+        + restricted_branch["g g"]
+        * f_eff_g(restricted_q / 2)
+        * restricted_q
+        / (2 * restricted.mx)
+    )
+    restricted_actual = float(restricted.f_eff_g())
+    np.testing.assert_allclose(
+        restricted_actual, restricted_reference, rtol=5e-5, atol=0
+    )
 
     plt.rcParams.update(
         {
@@ -152,6 +190,12 @@ def main() -> None:
         reference_f_eff=references,
         before_commit=BEFORE_HEAD,
         before_f_eff=BEFORE,
+        restricted_photon_default=dict(
+            input=restricted_input,
+            q_mev=restricted_q,
+            measured_f_eff=restricted_actual,
+            reference_f_eff=restricted_reference,
+        ),
         reference="Direct phase-space box and production lines, folded with the same deposition tables. The box calculation uses exact endpoints and counts four photons or charge-summed four leptons per pair.",
         command="python cmb_pair_figure.py --repo . --output figures",
     )
