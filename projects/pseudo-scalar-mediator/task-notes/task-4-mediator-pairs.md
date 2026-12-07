@@ -27,7 +27,7 @@ identical on-shell mediators and a bounded two-decay photon yield.
 
 - Project plan, Task 4 and its ordered dependencies.
 - [Per-pair rate convention](../../visible-axial-spectra/adrs/ADR-0005-rates-per-pair-in-sigma-v-moller.md).
-- `hazma/spectra/boost.py`, especially `boost_delta_function`.
+- `hazma/spectra/boost.py`, for isotropic boost conventions.
 - `projects/_template/task-notes/_template.md`.
 - Explicit Dirac spinors and two-body phase space derived below.
 
@@ -75,14 +75,28 @@ At coincident masses it is `g_chi^4 beta^7/(6 pi m_chi^2)`.
 The implementation preserves these cancellations with a positive small-x
 series for the angular integral and a closed expression away from x=0,
 where `x=4 beta_chi^2 beta_a^2/(1+beta_a^2)^2`.
+The series uses 64 terms for `x<1/2`; the closed expression retains the
+mass complements `eta_j=(2m_j/sqrt(s))^2` independently of rounded speeds:
+
+```text
+1-x = [eta_a^2 + 4 beta_a^2 eta_chi]/(1+beta_a^2)^2
+atanh(sqrt(x)) = log(1+sqrt(x)) - log(1-x)/2.
+```
+
+These positive complements remain resolved when a speed or x rounds to
+unity. Computing `eta_chi/(1-x)` directly also avoids an overflowing
+intermediate reciprocal in the angular integral.
 
 ## Decisions and Implementation Notes
 
 All rate arguments broadcast; scalar arguments return floats. Both masses
 must be positive and inputs finite and real. The physical open domain is
 `sqrt(s)>2 max(m_chi,m_a)`; exact thresholds, closed channels and zero
-coupling give zero rate and cross section. Zero masses and collinear
-kinematics unresolved in float64 are rejected explicitly.
+coupling give zero rate and cross section. Zero masses and an underflowed
+collinear complement are rejected explicitly. The on-shell boost helper
+separately rejects speeds indistinguishable from unity. Cross sections
+use the same float64 input values for both the rate and incoming speed,
+including when callers supply float32 arrays.
 
 The original pair-open card is `m_chi=147 MeV`, `m_a=112 MeV`,
 `g_chi=0.31`, with the photon-box example at `sqrt(s)=310 MeV`.
@@ -93,17 +107,21 @@ they are mathematical checks of this exclusive channel.
 
 Each mediator has energy `sqrt(s)/2` and speed
 `beta_a=sqrt(1-4m_a^2/s)`. Its rest-frame decay is isotropic even when
-production is anisotropic. `photon_line_box` reuses Hazma's existing
-delta-function boost for the stable photons from `a -> gamma gamma`:
+production is anisotropic. `photon_line_box` evaluates the stable-photon
+box from the known on-shell energy and mass for `a -> gamma gamma`:
 
 ```text
 E_- = sqrt(s) (1-beta_a)/4; E_+ = sqrt(s) (1+beta_a)/4
+E_- = m_a^2/[sqrt(s) (1+beta_a)] (stable rationalized form)
+E_+-E_- = sqrt(s) beta_a/2
 dN_gamma/dE = 4 BR_gg/(E_+-E_-) inside the box
 integral dN_gamma = 4 BR_gg
 integral E dN_gamma = sqrt(s) BR_gg.
 ```
 
-The endpoint values have zero measure and are excluded by the helper.
+The endpoint values have zero measure and are excluded. Retaining the
+known energy avoids reconstructing gamma from a rounded speed at high
+boost. The shared spectrum boost helpers are unchanged.
 At exact pair threshold the yield is a delta line, so this pointwise box
 function raises an error. Its example `BR_gg=0.37` is a test weight,
 giving 1.48 photons and 114.7 MeV of photon energy per pair. The final
@@ -136,14 +154,14 @@ remain responsibilities of the final public model.
 
 ## Verification
 
-Preparation checks below tested uncommitted additions on base
-`a78051e8eaa6d9751f6533a54fabca5f3e243f62`, with a worktree-local
-Python 3.13 editable build containing `test-probes`. They do not establish
-acceptance of a later combined branch or committed head.
+The checks below tested the review-repair source on committed head
+`97f2d15512846a6a8e547a5fa5ce4f632f27a809` plus the uncommitted
+pair-only changes, with a worktree-local Python 3.13 editable build
+containing `test-probes`. This source state includes the preceding tasks.
 
 ```text
 pytest -n 0 test/pseudo_scalar_mediator/test_pair.py -q
-49 passed
+60 passed
 
 black --check hazma/pseudo_scalar_mediator/_pair.py test/pseudo_scalar_mediator/test_pair.py
 2 files would be left unchanged.
@@ -157,20 +175,26 @@ All checks passed!
 
 The tests compare explicit NumPy u/v spinors and coherent gamma5 exchange
 operators with independent SciPy angular quadrature at `rtol=2e-12`.
-Six stored rates from independent 60-digit external spinors and angular
-quadrature use `rtol=4e-14`, covering the angular-expression switch and
-threshold cancellations. Their maximum relative residual in preparation
-was `5.18e-16`. Leading threshold coefficients use `rtol=4e-6` or
+Stored rates from independent 60-digit external spinors and angular
+quadrature use `rtol=4e-14`, covering the angular-expression switches,
+threshold cancellations and relativistic mass ratios. The reviewed
+`(sqrt(s),m_chi,m_a,g_chi)=(1000,1e-5,1e-5,0.31)` card now gives
+`6.401356841629355e-9 MeV^-2`, matching its independent reference
+`6.401356841629354e-9 MeV^-2`. Leading threshold coefficients use `rtol=4e-6` or
 `6e-6` to allow their known omitted higher-velocity terms. Box number and
 energy integrals use `rtol=2e-14` for floating-point quadrature.
+The high-boost box pins both endpoints and their adjacent representable
+energies, gives `0.008000000000000002 MeV^-1` at 450 MeV, and integrates
+to four photons with 1000 MeV of energy. Float32 cross sections are
+bit-for-bit equal to explicit float64 promotion of the same inputs.
 
 The standalone `pair_figure.py --repo <checkout> --output <directory>`
 recomputes its independent 60-digit spinor references without importing
 saved private artifacts or test helpers. It samples selected pair-open
 offsets and all threshold regimes, renders an 800-pixel-wide PNG and a
 PDF, and emits a receipt containing HEAD, working-tree status, source
-hashes, public inputs and numerical comparisons. The preparation render
-is provisional; rerender and inspect against the eventual committed head.
+hashes, public inputs and numerical comparisons. Exact-head figure
+regeneration and inspection are recorded separately with the PR evidence.
 
 ## Numerical impact
 
@@ -187,21 +211,33 @@ released input.
 
 ## Integrated preflight
 
-The editable extension was rebuilt with `test-probes` after taking
-the three-pion Rust change. The Python package and compiled core both
-resolved inside the task worktree.
+The editable extension contains `test-probes` and the preceding
+three-pion Rust change. The Python package and compiled core both
+resolve inside the task worktree. The gate tested the review-repair
+source described above; this note records the resulting gate summary.
 
 ```sh
-scripts/agents/preflight.sh --paths 'hazma/pseudo_scalar_mediator test/pseudo_scalar_mediator' --md 'projects/pseudo-scalar-mediator/PLAN.md projects/pseudo-scalar-mediator/task-notes/README.md projects/pseudo-scalar-mediator/task-notes/task-4-mediator-pairs.md'
+scripts/agents/preflight.sh --paths 'hazma/pseudo_scalar_mediator test/pseudo_scalar_mediator' --md 'projects/pseudo-scalar-mediator/task-notes/task-4-mediator-pairs.md'
 ```
 
 ```text
-PASS   pytest                  3632 passed, 16 skipped, 26 warnings, 127 subtests passed in 53.01s
+PASS   black --check           hazma/pseudo_scalar_mediator test/pseudo_scalar_mediator
+PASS   isort --check-only      0 new (0 pre-existing at b4b664d660b7)
+PASS   ruff check              0 new, 3 fixed (0 pre-existing at b4b664d660b7)
+PASS   cargo fmt --check       rust/
+PASS   cargo clippy            rust/
+PASS   cargo test              rust/
+PASS   pytest                  3643 passed, 16 skipped, 16 warnings, 127 subtests passed in 50.11s
+PASS   import hazma            version 2.4.0
+PASS   markdownlint            projects/pseudo-scalar-mediator/task-notes/task-4-mediator-pairs.md
+SKIP   version bump            not a closing PR (pass --closing)
+PASS   forbidden tokens        none added
 RESULT: PASS
 ```
 
-The legacy audit matched all 164 samples bit for bit. The pair PR records
-the committed source and the regenerated figure.
+The legacy audit matched the recorded samples bit for bit after the
+repair. The pair PR records the eventual committed source and regenerated
+figure; exact-head figure regeneration remains a separate acceptance step.
 
 ## Plan impact
 

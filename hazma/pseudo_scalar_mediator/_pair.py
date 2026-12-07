@@ -11,11 +11,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from hazma.spectra.boost import boost_delta_function
 from hazma.utils import RealOrRealArray
 
 ArrayLike = RealOrRealArray | list[float] | tuple[float, ...]
-_SERIES_BOUNDARY = 0.125
+_SERIES_BOUNDARY = 0.5
 
 
 def _real(value: ArrayLike, name: str, *, positive: bool = False) -> np.ndarray:
@@ -37,24 +36,35 @@ def _result(value: np.ndarray) -> float | np.ndarray:
 def _beta(energy: np.ndarray, mass: np.ndarray) -> np.ndarray:
     # Subtract before division to retain the first representable energy excess.
     excess = (energy - mass - mass) / energy
-    return np.sqrt(np.maximum(excess * (2 - excess), 0.0))
+    # Away from threshold, the mass complement avoids rounding the speed low.
+    squared = np.where(
+        excess <= 1 - excess,
+        excess * (2 - excess),
+        1 - (2 * (mass / energy)) ** 2,
+    )
+    return np.sqrt(np.maximum(squared, 0.0))
 
 
-def _angular_integral(x: np.ndarray, r: np.ndarray) -> np.ndarray:
+def _angular_integral(
+    x: np.ndarray, r: np.ndarray, initial_complement: np.ndarray, complement: np.ndarray
+) -> np.ndarray:
     """Integrate z^2 (1-r z^2)/(1-x z^2)^2 over [-1,1]."""
     result = np.empty_like(x)
     small = x < _SERIES_BOUNDARY
     # The convergent positive series avoids subtraction of the threshold zeros.
     terms = np.zeros_like(x[small])
     power = np.ones_like(terms)
-    for n in range(24):
+    for n in range(64):
         terms += 2 * (n + 1) * power * (1 / (2 * n + 3) - r[small] / (2 * n + 5))
         power *= x[small]
     result[small] = terms
     y, b = x[~small], r[~small]
-    log_term = np.arctanh(np.sqrt(y)) / np.sqrt(y)
+    gap, eta = complement[~small], initial_complement[~small]
+    root = np.sqrt(y)
+    log_term = (np.log1p(root) - 0.5 * np.log(gap)) / root
     # Splitting 1-r z^2 = (1-r) + r(1-z^2) keeps both contributions positive.
-    result[~small] = (1 - b) * (1 / (1 - y) - log_term) / y + b * (
+    # The mass ratios retain both small complements even when y or b round to 1.
+    result[~small] = (eta / gap - eta * log_term) / y + b * (
         (3 - y) * log_term - 3
     ) / y**2
     return result
@@ -91,9 +101,14 @@ def annihilation_rate(
     initial = _beta(e, m) ** 2
     final_beta = _beta(e, a)
     final = final_beta**2
+    initial_complement = (2 * (m / e)) ** 2
+    final_complement = (2 * (a / e)) ** 2
     # A/s = (1+beta_a^2)/4; dimensionless ratios avoid large squared masses.
-    x = 4 * initial * final / (1 + final) ** 2
-    if np.any(x >= 1):
+    x = np.minimum(4 * initial * final / (1 + final) ** 2, 1.0)
+    complement = (final_complement**2 + 4 * final * initial_complement) / (
+        1 + final
+    ) ** 2
+    if np.any(complement == 0):
         raise ValueError(
             "Collinear pair kinematics are unresolved at float64 precision."
         )
@@ -103,7 +118,7 @@ def annihilation_rate(
         * final
         * x
         / (4 * np.pi * (1 + final) ** 2)
-        * _angular_integral(x, initial)
+        * _angular_integral(x, initial, initial_complement, complement)
     )
     return _result(result)
 
@@ -117,7 +132,9 @@ def cross_section(
     The rate is divided by the incoming Møller velocity ``2 beta_chi``.
     """
     rate = np.asarray(annihilation_rate(cme, dm_mass, mediator_mass, coupling))
-    energy, mass, rate = np.broadcast_arrays(cme, dm_mass, rate)
+    energy, mass, rate = np.broadcast_arrays(
+        np.asarray(cme, dtype=float), np.asarray(dm_mass, dtype=float), rate
+    )
     sigma = np.zeros_like(rate)
     active = rate != 0
     sigma[active] = rate[active] / (2 * _beta(energy[active], mass[active]))
@@ -160,8 +177,9 @@ def photon_line_box(
     since inclusive multiplicities weight each independent decay by its own
     branching fraction. Its open endpoints are ``cme/4 * (1 +/- beta_a)``.
     Exact pair threshold is a delta line and raises ValueError: it has no
-    finite pointwise density. The underlying reusable boost helper excludes
-    box endpoints, which have zero measure.
+    finite pointwise density. Endpoints are excluded and have zero measure.
+    The lower endpoint is rationalized using the known mass and CM energy;
+    the boost's Lorentz factor is never reconstructed from its rounded speed.
     """
     energy = _real(energies, "energies")
     fraction = _real(branching_fraction, "branching_fraction")
@@ -169,15 +187,16 @@ def photon_line_box(
         raise ValueError("branching_fraction must be a scalar in [0,1].")
     if np.ndim(cme) or np.ndim(mediator_mass):
         raise ValueError("cme and mediator_mass must be scalars for a photon box.")
-    _, beta = pair_kinematics(cme, mediator_mass)
+    mediator_energy, beta = pair_kinematics(cme, mediator_mass)
     if beta == 0:
         raise ValueError("At pair threshold the photon yield is a delta line.")
-    # Two mediators, two photons per decay, and one inclusive branching weight.
-    result = (
-        4
-        * fraction
-        * boost_delta_function(energy.ravel(), mediator_mass / 2, 0.0, beta).reshape(
-            energy.shape
-        )
+    mass = float(mediator_mass)
+    lower = (mass / mediator_energy) * mass / (2 * (1 + beta))
+    upper = mediator_energy / 2 * (1 + beta)
+    # E_+-E_- = E_a beta is stable even when the threshold box is very narrow.
+    result = np.where(
+        (energy > lower) & (energy < upper),
+        4 * fraction / (mediator_energy * beta),
+        0.0,
     )
     return _result(result)

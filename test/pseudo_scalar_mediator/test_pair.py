@@ -93,6 +93,30 @@ def test_high_precision_external_spinor_pins(
     )
 
 
+@pytest.mark.parametrize(
+    ("mx", "ma", "expected"),
+    [
+        (1e-5, 1e-5, 6.4013568416293539724e-9),
+        (1e-6, 1e-6, 7.2474586131452639782e-9),
+        (1e-4, 1e-5, 5.5552550701135576940e-9),
+        (1e-5, 481.71652200114255, 1.0428770580355578181e-12),
+        (1e-5, 481.7165220011426, 1.0428770580355499718e-12),
+        (1e-5, 481.71652200114266, 1.0428770580355421254e-12),
+        (1e-5, 455.0898605622273, 8.8375412133314702218e-12),
+        (1e-5, 455.08986056222733, 8.8375412133314442047e-12),
+        (1e-5, 455.0898605622274, 8.8375412133314181875e-12),
+    ],
+)
+def test_relativistic_and_form_switch_spinor_pins(
+    mx: float, ma: float, expected: float
+) -> None:
+    # Independent 60-digit external-spinor quadrature at exact binary64 inputs.
+    # 4e-14 covers the closed angular expression immediately beside x=1/2.
+    assert_allclose(
+        _pair.annihilation_rate(1000, mx, ma, 0.31), expected, rtol=4e-14, atol=0
+    )
+
+
 def test_incoming_p_wave() -> None:
     mx, ma, g = CARD
     ratio = ma / mx
@@ -190,7 +214,19 @@ def test_invalid_mass_energy(arguments: tuple[float, float, float, float]) -> No
 
 def test_unresolved_collinear_limit() -> None:
     with pytest.raises(ValueError, match="Collinear"):
-        _pair.annihilation_rate(1e12, 1, 1, 0.3)
+        _pair.annihilation_rate(1e200, 1, 1, 0.3)
+
+
+def test_cross_section_float32_inputs_use_float64_kinematics() -> None:
+    energies = np.array([[310], [320]], dtype=np.float32)
+    masses = np.array([147, 140], dtype=np.float32)
+    coupling = np.float32(0.31)
+    actual = _pair.cross_section(energies, masses, np.float32(112), coupling)
+    expected = _pair.cross_section(
+        energies.astype(float), masses.astype(float), 112.0, float(coupling)
+    )
+    # Validated float32 values undergo the same float64 arithmetic in both paths.
+    assert np.array_equal(actual, expected)
 
 
 def test_kinematics() -> None:
@@ -233,6 +269,44 @@ def test_two_decay_photon_box() -> None:
     )
     assert isinstance(_pair.photon_line_box(midpoint, cme, ma), float)
     assert _pair.photon_line_box(np.array([[midpoint]]), cme, ma).shape == (1, 1)
+
+
+def test_relativistic_photon_box_support_and_moments() -> None:
+    cme, mass = 1000.0, 1e-5
+    # Independent 60-digit on-shell endpoints at the exact binary64 masses.
+    lower = 5.0000000000000013180e-14
+    upper = 499.99999999999995
+    energies = np.array(
+        [
+            np.nextafter(lower, 0),
+            lower,
+            np.nextafter(lower, np.inf),
+            250.0,
+            450.0,
+            np.nextafter(upper, 0),
+            upper,
+            np.nextafter(upper, np.inf),
+        ]
+    )
+    height = 0.008000000000000002
+    expected = np.array([0, 0, height, height, height, height, 0, 0])
+    # The finite-height box excludes its endpoints; a 2e-15 budget is roundoff.
+    assert_allclose(
+        _pair.photon_line_box(energies, cme, mass), expected, rtol=2e-15, atol=0
+    )
+    # These physical endpoints are independent of reconstructing gamma(beta).
+    assert_allclose(
+        quad(lambda e: _pair.photon_line_box(e, cme, mass), lower, upper)[0],
+        4.0,
+        rtol=2e-14,
+        atol=0,
+    )
+    assert_allclose(
+        quad(lambda e: e * _pair.photon_line_box(e, cme, mass), lower, upper)[0],
+        cme,
+        rtol=2e-14,
+        atol=0,
+    )
 
 
 @pytest.mark.parametrize("fraction", [-1, 1.1, np.inf, [0.3]])
