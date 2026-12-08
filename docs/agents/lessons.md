@@ -56,7 +56,7 @@ relevant `docs/agents/` checklist as a check, not here as a lesson.
   claim is verified by sweeping the argument to the floating-point
   extreme, not by testing a few large values; either measure the
   supported range, state it, and reject beyond it at every entry point, or
-  do not claim it (PR #124).
+  do not claim it (PRs #124, #127, #133).
 - [offset-blamed-on-the-quadrature-before-the-inputs] A constant relative
   offset between two implementations of one integral, unchanged across its
   argument, points at a shared input such as a physical constant, not at
@@ -82,7 +82,7 @@ relevant `docs/agents/` checklist as a check, not here as a lesson.
   final tree after your last edit; take both halves of a before/after on the
   same tree and environment; derive breakdowns from the command so the parts
   sum; and never let "both", "each" or "the two" stand in for an enumerated
-  count (PR #49, #55, #64, #67, #68, #72, #86).
+  count (PR #49, #55, #64, #67, #68, #72, #86, #128).
 - [partial-historical-labeling] Label the *section* as historical, not one line
   of it — decide per claim what it is a statement about, date the block, and
   head a task note's §Files Changed / §Numerical impact with the task's own PR
@@ -332,12 +332,15 @@ relevant `docs/agents/` checklist as a check, not here as a lesson.
   zero set. Find every parameter point where the new divisor vanishes —
   thresholds such as `m = 2 m_e` are the usual ones — and evaluate there with
   the numerator at zero as well as nonzero; `0 / 0` turns a returned `0.0`
-  into `NaN` that no tolerance catches (PR #103, #118).
+  into `NaN` that no tolerance catches. A closed form that divides by a bare
+  factor before applying the term that regularizes it has the same zero set
+  (PR #103, #118, #128, #132).
 - [float-clip-swallows-nan] A new clip written with Rust's `f64::min` or
-  `f64::max` returns the other operand when one is `NaN`, so a `NaN` input
-  becomes a finite limit and a finite result. Clip with a comparison that
-  keeps `NaN`, and pin a `NaN` input, scalar and in an array, against the
-  pre-change output (PR #105).
+  `f64::max`, or Python's `min` or `max`, returns the other operand when
+  one is `NaN`, so a `NaN` input becomes a finite limit and a finite
+  result. Clip with a comparison that keeps `NaN`, or reject the input at
+  the boundary, and pin a `NaN` input, scalar and in an array, against the
+  pre-change output (PR #105, #134).
 - [integration-window-anchored-at-the-first-feature] A truncated integral's
   tail bound holds only relative to what lies inside the window. Anchor a
   scaled cut at the *last* place the integrand can turn on (a channel
@@ -368,3 +371,42 @@ relevant `docs/agents/` checklist as a check, not here as a lesson.
   truncate every value written into it to zero. Coerce the input to a float
   array before allocating, or allocate float explicitly, and pin an integer
   and a scalar request against the float array's values (PR #118).
+- [closed-form-cancels-where-a-series-converges] A closed form written as
+  `1 - f(x)` loses its relative precision wherever `f → 1`, and a test on
+  ordinary arguments does not see it. Sum the series where it converges
+  fast, join the two branches at a pinned point, and pin every branch
+  against a high-precision reference across the whole support. A difference
+  of primitives `F(b) − F(a)` over a range that shrinks at a threshold
+  cancels the same way: factor out `b − a` and write the variables relative
+  to the threshold, and form `b − a` from the quantities that carry the
+  precision rather than from the rounded `F` arguments. So does a closed
+  form that integrates an integrand's terms separately where the integrand
+  vanishes faster than its terms do, such as `(q − r)²/q` as
+  `r²/q − 2r + q` at `q → r`: evaluate it pointwise in that layer, and pin
+  the last bin of the spectrum against a high-precision reference (PR #128,
+  PR #130, PR #131).
+- [property-rule-keyed-on-one-name] A rule that follows from a structural
+  property, such as a channel with no transverse density vanishing without
+  an axial coupling, is keyed on the property, declared once, and applied
+  to every member and every derived output, such as thresholds and the
+  resonances the channel produces. Keyed on the one name that prompted it,
+  it misses the siblings that share the property (PR #129).
+- [fold-blind-to-the-response-support-edge] An adaptive fold over a
+  parent's energy or angle samples nothing but zeros when its response is
+  supported only on a sliver of the parent range, such as the photons
+  within 1e-3 of their lab endpoint that only the fastest parents reach,
+  and returns zero with a converged error estimate. Give every fold a break
+  point where each response's support edge crosses each probe edge, at
+  every fold site, and pin a density and a bin just inside each endpoint
+  against an integral over the supported window alone (PR #132).
+- [one-protocol-stated-for-two-methods] A measurement note whose tables
+  come from different methods must state each table's method and a
+  command that reproduces it. A single protocol paragraph over all of them
+  misattributes the rest, and a fixed grid near a moving endpoint is not
+  interchangeable with adaptive quadrature: re-derive any table measured
+  on a grid as coarse as the feature that moved (PR #134).
+- [open-test-on-a-closed-range] When a fix extends a range to include its
+  threshold (a table held at its first point down to zero kinetic energy, a
+  support that starts at a mass), every membership test on that range must
+  be inclusive too, or the value exactly at the threshold is still dropped.
+  Pin the threshold itself, not one ulp inside it (PR #135).

@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "id": "L",
+  "units": {
+    "masses": "MeV",
+    "e_cm": "MeV",
+    "couplings": "dimensionless",
+    "widths": "MeV",
+    "rates": "MeV^-2",
+    "spectra": "MeV^-1"
+  },
+  "model": {
+    "mx": 55,
+    "ma": 250,
+    "g_chi": 0.2,
+    "g_e": 0.008,
+    "g_mu": -0.025
+  },
+  "constants": {
+    "alpha_em": 0.0072971395213076475,
+    "electron_mass": 0.5109989461,
+    "muon_mass": 105.6583745,
+    "neutral_pion_mass": 134.9768,
+    "fpi": 92.2138
+  },
+  "e_cm_mev": 110,
+  "scope": "Isolated loop-completed widths and threshold rates; full photon/deposition adapter acceptance uses the continuum plus primary lines.",
+  "value_provenance": "Independent analytic two-body/triangle or adaptive phase-space/generalized-eigenmode calculation in reproduce.py; explicit Hazma constants, no production model import.",
+  "references": [
+    "https://arxiv.org/abs/1708.00443",
+    "https://arxiv.org/abs/2012.12272"
+  ],
+  "independent_references": {
+    "widths_mev": {
+      "e e": 0.0006366144528539684,
+      "mu mu": 0.0033220124207966857,
+      "x x": 0.357301961076826,
+      "g g": 9.698935359702346e-08,
+      "total": 0.36126068493983027
+    },
+    "rates_mev_minus2": {
+      "e e": 4.85181534115324e-13,
+      "g g": 5.50403126290129e-18
+    }
+  },
+  "hazma_regressions": {
+    "f_eff": 0.9768747411948195,
+    "cmb_limit_cm3_per_s": 3.94113987970561e-29,
+    "x_kd": 0.0001,
+    "p_ann_cm3_per_s_per_mev": 3.5e-31
+  },
+  "regression_provenance": "Full inherited CMB adapter, continuum plus lines; independent table/AP integral agreement within 2e-4 relative. These are implementation regressions, not independent published values."
+}

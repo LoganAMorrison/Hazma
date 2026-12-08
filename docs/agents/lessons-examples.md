@@ -132,6 +132,17 @@ cites a real PR.
   full, give it an explicit count, and never let "both", "each", or "the
   two" carry a population you have not enumerated.
 
+- [measurement-taken-before-the-task-ended] A review fix moves the gate's
+  counts, and the records that quote them do not all move with it. PR #128
+  (visible-axial-spectra Task 4) updated its task note and working-memory
+  README to the final head's 2,880 Python and 324 Rust tests after a
+  third commit, but the README still pointed at a shared `preflight.txt`
+  that held the Task 1-2 run (2,739), and the PR body still quoted 2,873
+  and 323. The same note said the citation checker scanned no documents;
+  re-running `check_doc_citations.py --changed-vs origin/master` scanned
+  seven. Keep one gate artifact per task, rewrite it from the final run,
+  and re-read the PR body against it before asking for review.
+
 ### partial-historical-labeling
 
 - [partial-historical-labeling] Annotating **one** measurement in a dated
@@ -1484,6 +1495,18 @@ branch of the underlying kernel that "any" reaches.
   `[nan, nan]`. The repair returns zeros for a mediator with no open decay,
   and `test_v_v_vanishes_for_a_stable_mediator` pins all four spectra.
 
+- PR #128 resummed the invisible cut in `axial_poles.rs` with
+  Sherman-Morrison. The expression was
+  `a^T Delta^-1 b/(1 + i gamma a^T Delta^-1 a)`, and it divided by each bare
+  pole denominator `Delta_P` before the cut's width could enter. Review set
+  `pion_width = 0` with an open `InvisibleCut(20, 1, 2500)` and evaluated
+  at `q = m_pi`. The dressed matrix was invertible, with exact value
+  `-1.8893751744e10 i`, but the amplitude raised on `inf/inf`. The repair
+  multiplies both sums through by the coupled `Delta` nearest zero, so no
+  bare denominator is divided by.
+  `test_open_cut_keeps_a_stable_pole_finite` pins every zero-width pole
+  against a direct inverse, and the closed-cut case still raises.
+
 ### float-clip-swallows-nan
 
 - PR #105 clipped the charged-pion neutrino boost window at the muon
@@ -1498,6 +1521,23 @@ branch of the underlying kernel that "any" reaches.
   `TestPhysics::test_a_nan_neutrino_energy_stays_nan` pin the scalar and
   array cases. The same idiom in `positron_pion.rs` predates the PR and is
   filed as `docs/followups/todo/positron-pion-clip-turns-nan-into-a-spectrum.md`.
+
+- PR #132 added `mediator_pair_yields` and `mediator_pair_counts`, whose
+  branching fractions divide by the model's total width. A `width=0`
+  override is permitted, and review found that the pair methods then raised
+  `ZeroDivisionError` while decays were open.
+  `_pair_branching_fractions` now raises a `ValueError` before any yield is
+  computed, and `test_pair_yields_refuse_a_zero_total_width` pins both
+  methods.
+
+- PR #134 gave the Altarelli-Parisi spectra a `partner_mass` and cut them
+  at `s(1 − x)/m² ≥ max(e, (1 + m_Y/m)²)`. Review evaluated a muon at
+  `E = 90` MeV and `sqrt(s) = 300` MeV with `partner_mass=NaN` and with
+  `-m_μ`, and both returned the massless-partner value `2.55746e-6 MeV⁻¹`,
+  because Python's `max(np.e, nan)` returns `np.e`. `_dndx_photon_fsr`
+  now raises `ValueError` for a nonfinite or negative `partner_mass`, and
+  `test_an_unphysical_partner_mass_raises` pins NaN, inf and `-m_μ` across
+  all four public entry points.
 
 ### integration-window-anchored-at-the-first-feature
 
@@ -1590,6 +1630,37 @@ branch of the underlying kernel that "any" reaches.
   the kernels and the generic fallback, and
   `test_gev_vector_site_rejects_x_past_the_supported_maximum` for the GeV
   vector mediator's closure.
+- PR #127 compared the Rust axial spectral functions with the NumPy oracle
+  at orders 8, 64 and 512 and wrote that the two quadrature rules "differ
+  by an ulp or two", with an 8-ulp limit. Review swept the orders and
+  masses: at order 505 the difference was 286 ulps (6e-14 relative),
+  because NumPy's `leggauss` end weights carry 2e-10 relative error at
+  order 511 against the kernel's 3e-12 (mpmath). The test now covers
+  orders 8 to 512 and three masses with a relative tolerance and states the
+  measured worst case.
+- PR #127's `tensor_projections` guarded its roundoff with a budget built
+  from the same products as the result, tested only at `q` of order one.
+  Review scaled `q` by `2e-162`: `q·q` underflowed to a subnormal, the
+  guard accepted `(0.0, 1.0)` against the true `(0.0543, 1.163)` at
+  `rtol=1e-12`, and `current_projections` was 30% low, because a budget
+  computed from underflowed numbers cannot see the underflow. The timelike
+  check had the same blind spot: a spacelike `q` at that scale passed, and
+  `q = (1e308, 0, 0, 0)` was refused. Both projections are invariant under
+  `q → λq`, so the wrapper now rescales `q` by an exact power of two before
+  validating it, and `test_projections_are_independent_of_the_momentum_scale`
+  pins scalar and batch values from `2e-162` to `1e307`.
+- PR #133's first review round made tiny cuts safe in the rest-frame
+  resolved photons and pinned them there, and the note claimed a cut as
+  small as 1e-200 MeV neither overflows nor loses the soft logarithm. The
+  second round swept the boosted entry points, which reach the same soft
+  spectrum through a different fold: `mediator_decay_resolved_photons`
+  returned `inf` at 1e-160 MeV, because the lab integrand `f/(2γβω)` grows
+  as `1/ω²`, and the `e e` count in `[1e-200, 2e-200]` was 5.68% under the
+  analytic `(2α/π)(ln(M²/m_e²) − 1) ln 2`, because `boost_range` squares a
+  massless energy. The lab density now integrates in `ln ω` with edges from
+  `Boost::massless_range`, and
+  `test_boosted_soft_photons_keep_the_soft_limit` pins densities and a bin
+  from 1e-200 to 1e-100 MeV.
 
 ### offset-blamed-on-the-quadrature-before-the-inputs
 
@@ -1602,3 +1673,115 @@ branch of the underlying kernel that "any" reaches.
   `0.5109989461`. With the fallback's mass set to the kernel's, the two
   agree to at most 6.3e-16. The misfiled follow-up was withdrawn, and the
   measurement joined `docs/followups/todo/consolidate-the-two-constants-tables.md`.
+
+### closed-form-cancels-where-a-series-converges
+
+- PR #128 evaluated the axial lepton and charm triangle as `1 - tau
+  arcsin²(1/√tau)` in `rust/src/kernels/axial_poles.rs`. Its tests used
+  energies near the fermion mass, where the form is accurate. Review
+  compared the charm triangle with 40-digit mpmath at small `q`: it was 29%
+  off at `q = 1e-4` MeV and exactly zero at `1e-6` MeV, because the
+  subtraction loses digits like `ε/x`, `x = s/(4m²)`. The kernel now sums
+  `tau arcsin² - 1 = Σ 2^{2n} x^{n-1}/(2 n² C(2n, n))` for `x ≤ 1/4`, and
+  `test_triangle_keeps_its_relative_precision_across_the_support` pins all
+  four fermions from `1e-6` to `1600` MeV at a worst error of 3.2e-15.
+- PR #130 gave each charged pion of the LO `π⁺π⁻π⁰` state the density
+  `∫M dE₀` as differences of cubic primitives in total energy, in
+  `rust/src/kernels/axial_yields.rs`. Its tests used `q` of 450 to 600 MeV.
+  Review evaluated `rest_frame_counts([0, 400], q, product="positron")` just
+  above `q = 3m_π⁰`. It gave 1.0126 e⁺ per annihilation at `1e-6` MeV
+  above threshold and 2.3e5 at `1e-9` MeV, because the Dalitz plot shrinks
+  to a point there and every total energy is `m` plus a sliver.
+  `ThreePionParents` now works in kinetic energy `u = E − m` and
+  `q − 3m`, and factors each primitive through the partner range's length.
+  `parent_densities_are_normalized_at_threshold` and
+  `test_three_pion_counts_stay_normalized_at_threshold` pin one e⁺ to 4e-11.
+- PR #131 integrated the muon-decay neutrino densities as closed-form
+  Laurent polynomials in `rust/src/kernels/polarized_muon.rs`, factoring each
+  power difference through the interval length, but `power_integral` formed
+  that length as `t_to − t_from` from `1 − x` values near 1. Review compared
+  `MuonDecay::counts` with the quadrature and a 40-digit `mpmath` integral
+  for bins of relative width 1e-6: the worst relative error was 5.6e-3 at
+  `γβ = 1e-3`, 88 at `1e-5` and 5.3e5 at `1e-7` with negative counts,
+  because the absolute rounding error of the edges was amplified by pole
+  coefficients of order `1/β²`. `power_integral` now takes the length
+  `x_to − x_from` from the caller. Over eight energies from 5e-3 to 140 MeV
+  the worst error is then 7e-11, 6e-8 and 9e-5 (it was 1.7e-2, 9 and 3e5
+  over the same grid before). `neutrino_closed_forms_hold_for_a_slow_muon`
+  (with a 5e-3 MeV bin) and a pinned `mpmath` bin in
+  `neutrino_bins_match_a_high_precision_reference` fail with the old length.
+- PR #131's second round found the same closed forms wrong at the other
+  end of the spectrum. The neutrino densities vanish at their endpoint as
+  `(q − r)²`, but the Laurent form integrates `r²/q`, `−2r` and `q`
+  separately, each of order `r`, and knows `q = 1 − x` only to the machine
+  epsilon of `x`, so a window a distance `s` from the endpoint carries an
+  error `ε s` against a value `s³/r`. Review evaluated
+  `muon_pair_yields("neutrino", [52.82800440010534, 52.828004400633624],
+  True, 105.65837450005283, 0.0)`, the last 5.3e-10 MeV below the lab
+  endpoint of a muon pair 5e-13 above threshold: −9.99e-26 ν_μ where a
+  60-digit `mpmath` integral gives +1.37e-28. `MuonDecay::dnde` and
+  `counts` now take the quadrature for any window starting inside the
+  layer `q < 2r` (`MuonDecay::endpoint_layer`), where the pointwise density
+  forms `q − r` directly; the quadrature's own `a Δcos θ + P b Δ(cos² θ)/2`
+  became `Δcos θ` times the midpoint density, since it dropped the
+  `(1 − cos θ)²` of a density vanishing at an edge (16% low for ν̄_e with
+  `P = −1` at 250 MeV). `neutrino_endpoint_layer_matches_a_high_precision_reference`
+  pins eleven layer cases and `neutrino_endpoint_bins_are_nonnegative`
+  sweeps 672 endpoint bins and densities; both fail with the closed forms
+  in the layer.
+
+### property-rule-keyed-on-one-name
+
+- PR #129 made `AxialVectorMediator` treat `"g g"` as an exact zero when
+  `gaxx = 0`, because Landau-Yang leaves it only the axial contact, and
+  wrote the test as `final_state == "g g"`. A later review found two
+  siblings left out. The LO `pi0 pi0 pi0` density is also purely
+  longitudinal (`A_T` is exactly 0.0 on 410-600 MeV), so it still opened
+  as a threshold and raised past 600 MeV. The `pi0`, `eta` and `eta'` poles
+  of the vanished `"g g"` rate stayed in `annihilation_resonances` and
+  carried the thermal window to 959 MeV, past the three-pion range. The fix
+  declares `_LONGITUDINAL_ONLY` once and lists the poles only when `"g g"`
+  does not vanish. `thermal_cross_section(1e4, model)` for `mx = 150`,
+  `mv = 500`, hypercharge quarks and electrons only went from raising to
+  4.476589112591885e-12 MeV⁻².
+
+### fold-blind-to-the-response-support-edge
+
+- PR #132 folded radiative muon photons over the muon's angle in a
+  mediator cascade, with break points only at the bin edges. Review found
+  that at a mediator mass of 450 MeV and lab energy of 600 MeV, the photon
+  density at 468.5 MeV came out as zero. The lab endpoint is 469.233 MeV,
+  and the supported angular window gives 4.88e-15 MeV⁻¹. The rest-frame
+  lab photon edge of a muon or charged pion rides on its parent as a
+  massless daughter's box does, so `threshold_gamma(edge, E*, 0)` gives the
+  crossing. The same gap sat in the cascade's charged-pion photon fold and
+  in the rest-frame three-pion fold of PR #130. Each fold now breaks at the
+  crossing. `muon_photons_reach_their_lab_endpoint`,
+  `charged_pion_photons_reach_their_lab_endpoint` and
+  `charged_pion_photons_reach_their_endpoint` pin densities and bins just
+  inside the endpoints, and all three fail without the break points.
+
+### one-protocol-stated-for-two-methods
+
+- PR #134's measurement note said every spectrum was sampled on 160
+  log-spaced energies, but its one-leg table came from adaptive
+  quadrature. Review recomputed the one-leg table on that grid and got
+  6.10% for a muon leg at 300 MeV and 0.718% for a pion leg at 500 MeV,
+  against the recorded 5.8% and 1.1%. Near `E = sqrt(s)/2` the grid is
+  spaced about as widely as the band the repair removes. The note now
+  states each table's method with a runnable one-leg command. The public
+  table, which had used the same coarse grid, was re-measured on 160 log
+  plus 4000 even energies. That moved `VectorMediatorGeV` at 250 MeV from
+  3.1e-3 to 2.9e-3, and the `RHNeutrino` `ν e μ` rise from 0.2% at 42
+  energies to 1.1% at 1723.
+
+### open-test-on-a-closed-range
+
+- PR #135 moved the electron-positron fold's lower bound from the table's
+  first kinetic point to `E = m_e`, holding the table at that point below
+  it, but the line loop kept `energy > e_min`. Review built a stub line at
+  exactly `electron_mass`: `f_eff_ep` returned 0 and `cmb_limit` returned
+  `inf`, while one ulp above gave 0.306555 and a finite limit. A photon
+  line exactly on the photon table's first point was dropped the same way.
+  The loop now uses `>=`, and tests pin both lines at the bound; each test
+  fails with the strict comparison restored.

@@ -8,9 +8,11 @@ Welcome to Hazma's documentation!
    installation
    usage
    spectra
+   neutral_pion_dalitz
    phase_space
    form_factors
    models
+   pseudo_scalar_mediator
    particle_physics
    limits
    utils

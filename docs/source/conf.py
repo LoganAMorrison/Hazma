@@ -12,6 +12,7 @@
 #
 import os
 import sys
+from importlib.metadata import version as distribution_version
 
 sys.path.insert(0, os.path.abspath("../.."))
 
@@ -24,7 +25,7 @@ copyright = "2019, Adam Coogan and Logan Morrison"
 author = "Adam Coogan and Logan Morrison"
 
 # The full version, including alpha/beta/rc tags
-release = "1.0"
+release = distribution_version("hazma")
 
 # -- General configuration ---------------------------------------------------
 
@@ -33,6 +34,7 @@ release = "1.0"
 # ones.
 extensions = [
     "sphinx.ext.autodoc",
+    "sphinx.ext.doctest",
     "sphinx.ext.napoleon",
     "sphinx.ext.linkcode",
     "sphinx.ext.mathjax",
@@ -45,7 +47,7 @@ templates_path = ["_templates"]
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This pattern also affects html_static_path and html_extra_path.
-exclude_patterns = []
+exclude_patterns = ["axial_support_matrix.rst"]
 
 
 def linkcode_resolve(domain, info):

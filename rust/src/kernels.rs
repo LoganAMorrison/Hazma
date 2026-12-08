@@ -53,7 +53,49 @@
 //! [`thermal_window`] is the second shared piece between the two
 //! cross-section modules: the interval and break points both thermal
 //! averages integrate over, built from each model's channel thresholds.
+//!
+//! [`axial_tensors`], [`axial_three_pi`] and [`axial_poles`] port no
+//! `.pyx`: they are the visible-axial-spectra project's kernels, behind
+//! `hazma/form_factors/axial/_tensors.py`, `_three_pi.py` and `_poles.py`,
+//! and are named for the kernel modules that project's plan lays out. Their
+//! oracle is the NumPy implementation in
+//! `test/form_factors/axial/axial_oracle.py` rather than the parity corpus.
+//! [`axial_rates`], the same project's mediator rates behind
+//! `hazma/axial_vector_mediator/`, is pinned instead by the explicit-spinor
+//! evaluation in `test/axial_vector_mediator/spinor_oracle.py`.
+//! [`polarized_muon`] and [`axial_yields`] are the same model's rest-frame
+//! stable-particle yields: the first decays a muon with its spin and the
+//! charged pion that feeds it, which no existing `.pyx` did, and the second
+//! folds those decays and the photon kernels above with the model's
+//! three-pion parent densities. They are pinned by the mediator note's
+//! closed-form moments, by Hazma's unpolarized kernels at zero
+//! polarization, and by high-precision integrations of their own densities.
+//! [`polarized_cascade`] boosts the decays of a mediator with a declared
+//! helicity density into the lab through the same decay kernels; it is
+//! pinned by its decay matrix, by the isotropic boost, and by the mediator
+//! note's three-pion cascade spectra. [`axial_radiation`] gives the same
+//! model's resolved prompt photons: exact LO emission for `π⁺π⁻π⁰γ` and
+//! the Altarelli–Parisi approximation for lepton pairs. It is pinned by the
+//! soft eikonal limit, by the Born spectral functions of
+//! [`axial_three_pi`], by the mediator note's restricted LO fractions and by
+//! the NumPy Monte Carlo in `test/axial_vector_mediator/radiation_oracle.py`.
+//! [`deposition`] folds those cascades' photons and e± with the CMB
+//! deposition-efficiency tables, as `TheoryCMB.f_eff` folds annihilation
+//! spectra; it is pinned by closed-form box and line folds.
 
+pub mod axial_channels;
+pub mod axial_domains;
+pub mod axial_hadronic_three_body;
+
+pub mod axial_pairs;
+pub mod axial_poles;
+pub mod axial_radiation;
+pub mod axial_rates;
+pub mod axial_tensors;
+pub mod axial_three_pi;
+pub mod axial_uv;
+pub mod axial_yields;
+pub mod deposition;
 pub mod mediator_decay_positron;
 pub mod mediator_tables;
 pub mod neutrino_flavors;
@@ -63,6 +105,8 @@ pub mod photon_muon;
 pub mod photon_pion;
 pub mod photon_rho;
 pub mod photon_tables;
+pub mod polarized_cascade;
+pub mod polarized_muon;
 pub mod positron_muon;
 pub mod positron_pion;
 pub mod scalar_decay_photon;

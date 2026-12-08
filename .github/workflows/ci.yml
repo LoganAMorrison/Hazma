@@ -158,7 +158,15 @@ jobs:
           import hazma.theory
           import hazma.vector_mediator
 
-          served = {"photon", "positron", "neutrino", "scalar_mediator", "vector_mediator"}
+          served = {
+              "photon",
+              "positron",
+              "neutrino",
+              "scalar_mediator",
+              "vector_mediator",
+              "axial",
+              "axial_vector_mediator",
+          }
           found = {
               name
               for name in dir(hazma._core)

@@ -15,7 +15,209 @@ user-facing change even when no signature did.
 
 ## [Unreleased]
 
+### Changed
+
+- **The mediator decay photon spectra break their boost integral at
+  channel edges.** `ScalarMediator` and `VectorMediator` decay photon
+  spectra sum channels that end or change form at different rest-frame
+  energies: each narrower channel's endpoint, the bottom of the `π⁰`
+  box, and the first energy of a tabulated spectrum. QUADPACK's error
+  estimate does not hold across such a kink, so the `cos θ` integral
+  could stop short of its `1e-5` tolerance; each kink is now a break
+  point. Against an independent integral over rest-frame energy, the
+  scalar spectrum's worst error falls from 5.0e-4 to 2.4e-5. The vector
+  spectrum moves by up to 4.8e-4 where its partial widths are of order
+  one, and by up to 1.56% where a tiny width puts the quadrature on its
+  absolute floor, as for `pi0 g` at `m_V = 250` MeV and `γ = 2`, which
+  now agrees with that integral. The positron spectra are unchanged.
+  Details:
+  `docs/followups/done/mediator-decay-boosts-lack-channel-break-points.md`.
+
+## [2.5.0] — 2026-12-06
+
 ### Added
+
+- `hazma.pseudo_scalar_mediator` exposes `PseudoScalarMediator` and
+  the immutable `PseudoScalarSource`. The model includes matched
+  scalar/pseudoscalar dark rates, coherent neutral-meson mixing,
+  supported three-pion and radiative channels, and conditional
+  stable yields with detector and CMB folds in their declared domains.
+  Five reproducible source cards and four independent benchmark
+  examples are included.
+
+- Neutral-pion Dalitz spectra with finite electron mass, a measured
+  transition form factor, and isotropic boosts.
+  `dnde_positron_neutral_pion` and `dnde_photon_neutral_pion_dalitz`
+  each integrate to 0.01174 daughters per pion. The positron argument
+  is total energy in MeV.
+
+### Changed
+
+- **Charged-pion photons at the axial three-pion threshold.** Roundoff
+  could put a charged pion below its physical rest energy and drop
+  part of its decay spectrum. At center-of-mass energy
+  404.93040000000008 MeV, the charged-channel photon yield at 10 MeV
+  rises by 22.0%, from 0.0021521503 to 0.0026254419 MeV⁻¹, for a
+  benchmark with a pure vector dark-matter coupling. The audited
+  450, 500, and 600 MeV cases and all
+  sampled positron and neutrino yields match bit for bit.
+
+### Known issues
+
+- **Axial charged three-pion rates at the first open float.** On the
+  recorded card, the charged rate and observation channel are absent
+  at 404.9304 MeV, the first representable energy above the common
+  threshold. The next float gives a positive rate for both dark
+  currents. [Threshold follow-up](docs/followups/todo/axial-three-pion-first-open-omission.md)
+  records the reproduction.
+
+## [2.4.0] — 2026-12-06
+
+### Added
+
+- **visible-axial-spectra project.** New axial-vector model, currents, rates,
+  polarized stable-particle yields, observation adapters, UV matching and
+  invisible meson decays, with six packaged benchmark cards, an executable
+  tutorial and a support matrix generated from runtime declarations. The
+  resonance verifier distinguishes actual tree-level widths from the
+  independently corrected comparison; its relic value is external with an
+  unresolved upstream receipt. Existing released-output audit samples are
+  unchanged.
+
+- **Invisible neutral-meson decays.** `InvisibleMesonDecays` returns pi0, eta
+  and eta-prime invisible widths and branching fractions from the existing
+  longitudinal residues, and compares them with caller-supplied limits.
+  Supplied meson widths are visible widths; the invisible channel enters
+  the total denominator. Existing released-output audit samples are unchanged.
+  `AxialVectorMediator.invisible_meson_decays()` reuses the model's pole card
+  and couplings. A value of `1.0` marks a meson without a supplied limit.
+
+- **Axial-mediator pair production.** Exact coherent t/u ``v v`` rates enter
+  annihilation totals and thermal thresholds, with finite per-pair Møller
+  rates at initial threshold. Model-produced helicity densities feed the
+  existing pair cascades and CMB fold under a checked threshold approximation;
+  explicit conditional densities remain supported. The secluded benchmark
+  gives 4.355230826e-26 cm³/s and an on-shell deposition contribution of
+  1.287792% of the stated Planck bound in the dedicated no-prompt budget.
+  Normal photon spectra also include boosted prompt decay radiation;
+  scalar completion exchange is not included. Existing released-output audit
+  samples remain bit-identical.
+- **Direct axial-model `pi0 g` continuum photons** reuse the neutral-pion
+  two-photon box, preserving the separate primary photon and the declared
+  omission of Dalitz e±. This allows the secluded card's small direct channel
+  to enter the normal CMB adapter. Boosted `pi0 g` mediator cascades remain
+  unsupported.
+
+- **UV model cards for `AxialVectorMediator`.** `UVModelCard` matches generic
+  chiral U(1)' charges, a single Higgs doublet, the hypercharge-aligned type-I
+  two-doublet assignment, and the secluded L-mu minus L-tau portal. The
+  cards report gauge and gravitational anomaly coefficients using exact
+  rational sums of supplied binary charges, retaining small residuals even
+  between arbitrarily large cancelling sectors. Rounded decimal identities
+  can therefore have nonzero residuals; named cards preserve their analytic
+  charge basis. The cards can build
+  the low-energy model with their matched couplings. The minimal H1H2S
+  mass relation is reported separately. The secluded card evaluates the
+  real photon loop at the mediator pole below dimuon threshold.
+
+- **Axial-mediator domain declarations and flags.** Immutable source records
+  expose rate, line, continuum, resolved-photon and cascade coverage, quality
+  labels and hard ceilings. `domain_flags` uses the annihilation invariant
+  energy or the on-shell mediator mass for decays. Unsupported descriptions
+  raise `UnsupportedDomainError`, a `ValueError` subclass. Couplings above
+  `sqrt(4 pi)` emit `PerturbativityWarning`. Closed and inactive channels
+  retain exact zeros before domain and unavailable-yield checks.
+
+- **Hadronic axial-mediator rates and widths** for light-meson pairs,
+  neutral pseudoscalar plus photon, and eta plus two pions. The model
+  accepts light-quark vector couplings and a resonance theory with an
+  axial `a1` contribution to the charged three-pion current. The radiative
+  meson channels include primary photon lines. Continuum and cascade
+  calculations raise when a contributing channel needs an unavailable
+  decay kernel. ChPT vector extrapolations above 600 MeV warn. Inclusive
+  rates and computed widths require the phi contribution when a
+  strange-vector source reaches the RChT charged three-pion threshold.
+  Rates and widths from previously released models are unchanged.
+
+- **Neutral axial source primitives** under `hazma.form_factors.axial`:
+  immutable current, matching and coverage cards; explicit GeV/MeV conversion;
+  covariant hadronic tensors and transverse/source-longitudinal projections;
+  and charged/neutral three-pion currents in the exact isospin LO action.
+  The default support is restricted to center-of-mass energies at most
+  600 MeV. The pion-pole term is retained for the longitudinal Ward identity;
+  the neutral channel has longitudinal density but zero on-shell spin-one
+  width. This is the first task cluster of `visible-axial-spectra`, not a
+  complete mediator model or stable-particle spectrum implementation.
+- **Coherent longitudinal meson poles and the `gamma gamma` source density**
+  under `hazma.form_factors.axial`: `AxialMesonPoles` resums the LO U(3)
+  `pi0`, `eta` and `eta'` block with single-angle mixing and returns the
+  source mixing strengths, the pole self-energy, the first-order mixing
+  guard `MIXING_GUARD = 0.1`, and invisible `chi chibar` widths from one
+  inserted pair cut. `AxialFormFactorGammaGamma` returns `A_L` in MeV^2 from
+  the poles plus lepton and charm triangles, with `A_T = 0`, through
+  1600 MeV. Existing public values are unchanged.
+- **`hazma.axial_vector_mediator.AxialVectorMediator`**, a `TheoryAnn` model
+  of a spin-1 mediator with vector and axial couplings to Dirac dark matter,
+  axial light-quark couplings from an `AxialCurrent`, and charged-lepton and
+  neutrino couplings from the new `LeptonCouplings`. It returns
+  `sigma v_Moller` and `sigma` in MeV^-2 per `chi chibar` pair for `e e`,
+  `mu mu`, `tau tau`, the three neutrino pairs, `pi pi pi0`, `pi0 pi0 pi0`
+  and `g g`, together with partial widths, thresholds and resonances.
+  The initial implementation supported `theory="chpt"`. It raised for
+  a total that required an open channel without a rate, including
+  the mediator pair and the eta-pion channels at that stage.
+- **Rest-frame stable-particle yields of `AxialVectorMediator`.**
+  `rest_frame_yields`, `rest_frame_counts` and `rest_frame_lines` return,
+  per annihilation into each open final state in the center-of-mass frame,
+  the photon, e⁺-only, charge-summed e± and per-flavor neutrino yields as
+  densities in MeV⁻¹, as counts per bin, and as lines; `spectra()` and
+  `positron_spectra()` are built from them. Muons from `mu mu` decay with
+  the effective polarization set by the chiral couplings, and the muon of
+  `π → μν` decays fully polarized; the mean e⁺ energy per π⁺ at rest is
+  36.94069 MeV with the spin against 38.43022 MeV without it. The π⁰
+  Dalitz e± and the polarization of the radiative-muon photons are not
+  included (`docs/followups/todo/axial-mediator-pi0-dalitz-positrons.md`
+  and `axial-mediator-polarized-radiative-muon-photons.md`). `"tau tau"`
+  yields raise while that state is open. Existing public values are
+  unchanged.
+- **Polarized cascades of `AxialVectorMediator`.**
+  `mediator_decay_yields` and `mediator_decay_counts` return the lab photon,
+  e⁺-only, charge-summed e± and per-flavor neutrino yields of one moving
+  mediator's decay into each open visible state (`e e`, `mu mu`, the three
+  neutrino pairs and `pi pi pi0`), from a declared 3×3 helicity density.
+  `mediator_pair_yields` and `mediator_pair_counts` give the inclusive yield
+  `2 Σ_f B_f K_f` of a mediator pair, with `B_f` from `partial_widths`.
+  Muons decay with their lab helicity, and `pi pi pi0` comes from the
+  transverse LO current. The radiative photons of muons and charged pions
+  stay unpolarized
+  (`docs/followups/todo/axial-mediator-polarized-radiative-muon-photons.md`),
+  and the mediator-pair channel supplies the guarded model-generated density. The
+  rest-frame `pi pi pi0` photon fold gains the same break point at the
+  charged pions' photon edge, which moves those yields by at most 5e-10 of
+  their peak and restores the sliver just inside the edge. Released public
+  values are unchanged.
+- **Resolved prompt photons of `AxialVectorMediator`.**
+  `rest_frame_resolved_photons`, `rest_frame_resolved_photon_counts`,
+  `mediator_decay_resolved_photons` and `mediator_decay_resolved_photon_counts`
+  return the real-emission photons at O(α) per Born annihilation or decay,
+  above a required infrared `cut` in MeV on the rest-frame photon energy, as
+  densities in MeV⁻¹ and counts per bin. `pi pi pi0` is exact at tree level
+  within the LO current, for both the transverse and the source-longitudinal
+  densities, and keeps its helicity alignment in a moving mediator's decay;
+  with physical pion masses it reproduces the mediator note's resolved
+  fractions, about 9.1e-4 at 450 MeV and 3.1e-3 at 500 MeV. `e e` and `mu mu`
+  take the Altarelli-Parisi leading-log approximation, valid for `√s ≫ 2m`.
+  No final state takes both, and virtual corrections are not included.
+  Existing yields and public values are unchanged.
+- **Gamma-ray and CMB adapters of `AxialVectorMediator`.** The photon
+  `spectra`, and so `total_spectrum`, `total_conv_spectrum_fn`, `binned_limit`,
+  `unbinned_limit` and `f_eff`, now add the resolved prompt photons to each
+  final state's continuum; the `e e` photons equal those of
+  `SingleChannelAnn("e e")`. `mediator_pair_f_eff(density=..., x_kd=...)` is the
+  CMB deposition efficiency of annihilation into a mediator pair, folded in
+  Rust from `mediator_pair_yields` as `f_eff` folds the annihilation spectra:
+  0.4021864 for a transverse pair decaying into `pi pi pi0` at 600/450 MeV and
+  0.3750662 at 900/500 MeV. Existing public values are unchanged.
 
 - **`TheoryAnn.annihilation_resonances()`** lists the `(mass, width)`
   of each resonance in a model's annihilation cross sections, in MeV.
@@ -35,24 +237,72 @@ user-facing change even when no signature did.
   so the boosted values no longer depend on the lab energies requested.
   With it, `energies` may also be a scalar, and a float is returned.
   Without it the function behaves as before.
+- **The Altarelli-Parisi FSR functions take `partner_mass`.**
+  `dnde_photon_ap_fermion`, `dnde_photon_ap_scalar` and their `dndx_*`
+  counterparts accept the mass, in MeV, of the particle the radiator
+  recoils against, which sets the photon endpoint
+  `x = 1 - (mass + partner_mass)²/s`. The default, `None`, takes the
+  partner to have the radiator's own mass. A negative or nonfinite
+  `partner_mass` raises `ValueError`. The change to their values is
+  listed under `Changed`.
 
 ### Changed
 
-- **The mediator decay photon spectra break their boost integral at
-  channel edges.** `ScalarMediator` and `VectorMediator` decay photon
-  spectra sum channels that end or change form at different rest-frame
-  energies: each narrower channel's endpoint, the bottom of the `π⁰`
-  box, and the first energy of a tabulated spectrum. QUADPACK's error
-  estimate does not hold across such a kink, so the `cos θ` integral
-  could stop short of its `1e-5` tolerance; each kink is now a break
-  point. Against an independent integral over rest-frame energy, the
-  scalar spectrum's worst error falls from 5.0e-4 to 2.4e-5. The vector
-  spectrum moves by up to 4.8e-4 where its partial widths are of order
-  one, and by up to 1.56% where a tiny width puts the quadrature on its
-  absolute floor, as for `pi0 g` at `m_V = 250` MeV and `γ = 2`, which
-  now agrees with that integral. The positron spectra are unchanged.
-  Details:
-  `docs/followups/done/mediator-decay-boosts-lack-channel-break-points.md`.
+- **Axial-mediator pair photon spectra and limits** include the existing
+  resolved-photon decay cascades with `2 sum B_f` weighting. Electron-decaying
+  pairs no longer silently return zero photons in the normal spectrum path.
+  Explicit pair cuts are in each mediator's rest frame; automatic spectrum
+  cuts retain every contributing boosted photon. The secluded generic
+  `f_eff` rises from about 1.89235e-5 to 1.90789e-5. The dedicated no-prompt
+  pair fold and its 1.287792%-of-Planck comparison are unchanged. Real emission
+  retains the existing collinear approximation, without virtual/recoil
+  corrections to Born charged-lepton yields.
+- Pure-vector mediator-pair rates use a Ward-equivalent longitudinal basis
+  to avoid cancellation at small mediator mass, preserving the amplitude.
+
+- **CMB limits carry the Dirac population factor, and `f_eff_ep` reads its
+  table at kinetic energy.** `TheoryCMB.cmb_limit` required
+  `f_eff <σv> / m_χ < p_ann`, the condition for self-conjugate dark matter,
+  while every Hazma model is symmetric Dirac dark matter, as the gamma-ray
+  limits already assume. It now requires `f_eff <σv> / (2 m_χ) < p_ann`, so
+  every CMB bound on `<σv>` is twice as weak. `f_eff_ep` evaluated the
+  electron-positron deposition curve of arXiv:1506.03811 at the total
+  energy of each particle, but that curve is tabulated in kinetic energy;
+  it now reads the curve at `E - m_e`, still weighting by the total energy,
+  and at the curve's first point, 5 keV, for the kinetic energies below it.
+  Both `f_eff_g` and `f_eff_ep` are normalized to `2 m_χ` rather than to
+  `e_cm`, which differ by `v²/2` at recombination. For `KineticMixing` and
+  `HiggsPortal` with a 1 GeV mediator, `f_eff_ep` falls by 5.4% at
+  `m_χ` = 1 to 5 MeV and moves by at most 0.11% from 20 to 400 MeV,
+  `f_eff_g` moves by at most 1.1e-7, and `cmb_limit` rises by a factor of
+  2.11 at 1 to 5 MeV and 1.998 to 2.002 from 20 MeV up. `f_eff` now states
+  the fold it computes.
+- **The Altarelli-Parisi FSR spectra stop at the photon endpoint.**
+  `dnde_photon_ap_fermion` and `dnde_photon_ap_scalar` kept the spectrum
+  wherever the bracket `ln(s(1 - x)/m²) - 1` was positive, out to
+  `x = 1 - e m²/s`, which lies past the endpoint `x = 1 - 4m²/s` of an
+  equal pair. A muon pair at `sqrt(s) = 300` MeV radiated out to
+  99.42 MeV rather than 75.58 MeV. They now stop at
+  `x = 1 - (m + m_Y)²/s` for a partner of mass `m_Y` (by default the
+  radiator's own mass), or at the bracket's zero when that comes first,
+  so an equal pair's spectrum ends in a step of height `ln 4 - 1`. The
+  share of one leg's photon energy removed is 5.8% for muons at 300 MeV
+  and 8.2e-4 at 1 GeV, 1.1% for pions at 500 MeV, 5.3e-3 for kaons at
+  2 GeV, under 2e-8 for electrons above 500 MeV, and about a third
+  just above threshold. `hazma.spectra.dnde_photon` now pairs each
+  radiator with its partner's mass, both for two-body states and for
+  each pair of a many-body state. The FSR of a radiator paired with a
+  light partner, such as a muon with a neutrino, is unchanged. The
+  photon energy per event falls by 0.96% for `mu mu` at 300 MeV, 1.0%
+  for `mu pi` at 400 MeV and 6.3% for `e mu pi` at 600 MeV, where the
+  electron now stops at its endpoint against the heavier pair. For
+  `VectorMediatorGeV` (`m_x = 100` MeV, `m_V = 1` GeV, unit quark and
+  lepton couplings) the total photon energy falls by 2.9e-3 at
+  `e_cm = 250` MeV and by 5.8e-5 at 1 GeV. For `RHNeutrino` with
+  `theta = 1e-3` it falls by 1.9% at `m_N = 300` MeV mixing with `e`,
+  by 0.25% mixing with `mu`, and by 0.23% at 600 MeV mixing with `mu`.
+  No parity-corpus value moves. Details:
+  `docs/followups/done/altarelli-parisi-fsr-runs-past-its-endpoint.md`.
 - **Every thermal average now integrates at the true `x` past
   `x = 300`.** Above `x = m_x / T = 300` the `ScalarMediator` kernel
   behind `thermal_cross_section` returned exactly `0.0`, the
@@ -514,6 +764,21 @@ user-facing change even when no signature did.
   [a defect measured while fixing the generic thermal average](docs/followups/done/vector-thermal-kernel-fixed-floor-loses-accuracy-at-large-x.md).
   The corpus arrays that pinned it stay committed. Its six arrays are
   declared as parity roster entry `C7`, composed with `B6`.
+
+### Fixed
+
+- **`f_eff` and `cmb_limit` evaluate for real models on current NumPy.** The
+  continuum integrand passed `quad` the one-element array that
+  `total_spectrum` returns for a single energy. NumPy 2.5 refuses to convert
+  it to a scalar, so there every model's `f_eff`, `f_eff_g`, `f_eff_ep` and
+  `cmb_limit` raised `TypeError`. Where the annihilation products deposit no
+  energy, as below the electron mass with no photon above 5 keV,
+  `cmb_limit` returns `inf` rather than raising `ZeroDivisionError`.
+- **`hazma.limits.CMBLimit` constrains models.** Its `_constrain` passed
+  `x_kd` where `f_eff` expected a model and raised `AttributeError`, and its
+  private copy of the deposition fold squared the recombination velocity
+  twice. `CMBLimit` now calls the model's own `cmb_limit`, `f_eff`, `f_eff_g`
+  and `f_eff_ep` with its `x_kd` and `p_ann`.
 
 ## [2.3.0] — 2026-09-24
 

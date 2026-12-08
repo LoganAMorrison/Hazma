@@ -9,6 +9,10 @@ from typing import overload
 from hazma._core import photon as _core_photon
 from hazma.utils import RealArray, RealOrRealArray
 
+from .._neutral_pion import (
+    dnde_photon_neutral_pion_dalitz as dnde_photon_neutral_pion_dalitz,
+)
+
 
 @overload
 def dnde_photon_muon(photon_energies: float, muon_energy: float) -> float: ...
